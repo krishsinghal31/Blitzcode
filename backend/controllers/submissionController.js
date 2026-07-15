@@ -1,8 +1,9 @@
 const db = require('../db');
-const { uploadSubmissionCode } = require('../services/cloudinaryService');
+const { uploadSubmissionCode, downloadAndDecompressCode } = require('../services/cloudinaryService');
 const { batchEvaluateCode, executeCode } = require('../services/pistonService');
 const { delCache, getCache, setCache } = require('../redis');
 const { ensureTestCasesExist } = require('../services/testcaseService');
+const { getRunTestCases, prepareRunTestCases, scheduleBackgroundTestCaseGeneration } = require('../services/exampleRunService');
 
 // Process a code submission (Gzip, Cloudinary raw, Piston batch run, log in DB, cache)
 const submitCode = async (req, res) => {
@@ -18,18 +19,21 @@ const submitCode = async (req, res) => {
     }
 
     // 1. Verify problem exists
-    const problemRes = await db.query('SELECT id, title, actual_solution, actual_solution_language FROM problems WHERE id = $1', [problemId]);
+    const problemRes = await db.query(
+      'SELECT id, title, actual_solution, actual_solution_language FROM problems WHERE id = $1',
+      [problemId]
+    );
     if (problemRes.rows.length === 0) {
       console.warn(`[SUBMISSIONS WARN] Problem ID ${problemId} not found in database.`);
       return res.status(404).json({ error: 'Problem not found.' });
     }
     const problem = problemRes.rows[0];
 
-    // Ensure test cases exist
-    await ensureTestCasesExist(problemId);
-
     // 2. Check if we are running in evaluation / Run Code mode (non-persistent)
     if (isRunOnly) {
+      // Kick off Groq hidden-case generation + example sync in background (never blocks run)
+      scheduleBackgroundTestCaseGeneration(problemId);
+
       let testCases = [];
 
       if (customInput && customInput.trim()) {
@@ -47,38 +51,29 @@ const submitCode = async (req, res) => {
           expected_output: refResult.stdout + '\n'
         }];
       } else {
-        // Fetch only sample cases
-        const sampleCasesRes = await db.query(
-          'SELECT id, input, expected_output FROM test_cases WHERE problem_id = $1 AND is_sample = TRUE ORDER BY id ASC',
-          [problemId]
-        );
-        testCases = sampleCasesRes.rows;
-
-        // If no sample cases exist for some reason, fallback to first 3 test cases
-        if (testCases.length === 0) {
-          console.warn(`[SUBMISSIONS WARN] No sample cases found for Problem ID ${problemId}. Falling back to first 3 test cases.`);
-          const fallbackRes = await db.query(
-            'SELECT id, input, expected_output FROM test_cases WHERE problem_id = $1 ORDER BY id ASC LIMIT 3',
-            [problemId]
-          );
-          testCases = fallbackRes.rows;
-        }
+        testCases = await prepareRunTestCases(problemId, problem);
+        console.log(`[SUBMISSIONS] Running code against ${testCases.length} resolved example test case(s)...`);
       }
 
       if (testCases.length === 0) {
-        return res.status(500).json({ error: 'Internal evaluation error. Problem lacks test cases.' });
+        return res.status(400).json({ error: 'No examples available to run against for this problem.' });
       }
 
-      // Execute code against sample cases
-      const evaluation = await batchEvaluateCode(code, language, testCases, problemId);
+      const evaluation = await batchEvaluateCode(code, language, testCases, problemId, {
+        flexibleCompare: false
+      });
 
       return res.status(200).json({
         isRunOnly: true,
+        total_test_cases: testCases.length,
         ...evaluation
       });
     }
 
     // 3. Otherwise, normal submission code proceeds (persistent)
+    // Await test case generation to ensure we have all 100 edge cases
+    await ensureTestCasesExist(problemId);
+
     // Fetch or compute the next incremental submission_no for this user & problem
     const subNoRes = await db.query(
       'SELECT COALESCE(MAX(submission_no), 0) + 1 AS next_no FROM submissions WHERE user_id = $1 AND problem_id = $2',
@@ -269,8 +264,49 @@ const getUserStats = async (req, res) => {
   }
 };
 
+const getSubmissionCode = async (req, res) => {
+  const submissionId = req.params.id;
+  const userId = req.user.id;
+  const userRole = req.user.role;
+
+  try {
+    console.log(`[SUBMISSIONS] Requesting code decompression for Submission ID: ${submissionId} by User ID: ${userId}...`);
+
+    // 1. Fetch submission details
+    const submissionRes = await db.query(
+      'SELECT user_id, code_cloudinary_url, language FROM submissions WHERE id = $1',
+      [submissionId]
+    );
+
+    if (submissionRes.rows.length === 0) {
+      console.warn(`[SUBMISSIONS WARN] Submission ID ${submissionId} not found.`);
+      return res.status(404).json({ error: 'Submission not found.' });
+    }
+
+    const submission = submissionRes.rows[0];
+
+    // 2. Authorization check: User can only view their own submissions unless they are admin or superadmin
+    if (submission.user_id !== userId && userRole !== 'admin' && userRole !== 'superadmin') {
+      console.warn(`[SUBMISSIONS WARN] Access denied to view submission code. Req User ID: ${userId}, Owner ID: ${submission.user_id}`);
+      return res.status(403).json({ error: 'Access denied. You do not have permission to view this submission.' });
+    }
+
+    // 3. Fetch and decompress the code from Cloudinary URL
+    const codeContent = await downloadAndDecompressCode(submission.code_cloudinary_url);
+
+    return res.status(200).json({
+      code: codeContent,
+      language: submission.language
+    });
+  } catch (error) {
+    console.error(`[SUBMISSIONS ERROR] Failed to fetch and decompress code for Submission ID ${submissionId}:`, error);
+    return res.status(500).json({ error: 'Failed to retrieve code submission. Please check if your Cloudinary storage is active.' });
+  }
+};
+
 module.exports = {
   submitCode,
   getSubmissionsByProblem,
-  getUserStats
+  getUserStats,
+  getSubmissionCode
 };

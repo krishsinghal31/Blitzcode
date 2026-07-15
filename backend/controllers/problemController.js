@@ -63,6 +63,8 @@ const getProblemById = async (req, res) => {
     const cachedProblem = await getCache(cacheKey);
     if (cachedProblem) {
       console.log(`[PROBLEMS] Serving Problem ID: ${id} from Redis cache.`);
+      const { scheduleBackgroundTestCaseGeneration } = require('../services/exampleRunService');
+      scheduleBackgroundTestCaseGeneration(parseInt(id, 10));
       return res.status(200).json(cachedProblem);
     }
 
@@ -98,6 +100,10 @@ const getProblemById = async (req, res) => {
     };
 
     console.log(`[PROBLEMS] Fetched Problem ID: ${id} from DB. Caching to Redis...`);
+
+    // Warm up hidden test cases + example samples in background (non-blocking)
+    const { scheduleBackgroundTestCaseGeneration } = require('../services/exampleRunService');
+    scheduleBackgroundTestCaseGeneration(parseInt(id, 10));
 
     // 4. Save to Redis Cache (expires in 1 hour)
     await setCache(cacheKey, problemDetails, 3600);

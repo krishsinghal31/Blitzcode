@@ -4,12 +4,45 @@ import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import Navbar from '../components/Navbar';
 import Sidebar from '../components/Sidebar';
+import Icon from '../components/Icon';
+import LoadingScreen from '../components/LoadingScreen';
 
 const Dashboard = () => {
   const { user } = useAuth();
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [arena, setArena] = useState('dsa'); // 'dsa' | 'cp'
+
+  // Code Viewer States
+  const [viewingCode, setViewingCode] = useState(null);
+  const [viewingLanguage, setViewingLanguage] = useState('');
+  const [fetchingCode, setFetchingCode] = useState(false);
+  const [copySuccess, setCopySuccess] = useState(false);
+
+  const handleViewCode = async (submissionId) => {
+    setFetchingCode(true);
+    setCopySuccess(false);
+    try {
+      console.log(`[DASHBOARD] Fetching code for submission: ${submissionId}`);
+      const response = await axios.get(`/submissions/${submissionId}/code`);
+      setViewingCode(response.data.code);
+      setViewingLanguage(response.data.language);
+    } catch (err) {
+      console.error('[DASHBOARD ERROR] Failed to fetch submission code:', err);
+      alert('Failed to retrieve submission code. Please verify your Cloudinary storage is active.');
+    } finally {
+      setFetchingCode(false);
+    }
+  };
+
+  const handleCopyCode = () => {
+    if (viewingCode) {
+      navigator.clipboard.writeText(viewingCode);
+      setCopySuccess(true);
+      setTimeout(() => setCopySuccess(false), 2000);
+    }
+  };
 
   useEffect(() => {
     const fetchStats = async () => {
@@ -29,24 +62,11 @@ const Dashboard = () => {
     fetchStats();
   }, []);
 
-
-
-  const [arena, setArena] = useState('dsa'); // 'dsa' | 'cp'
-
-  const getDifficultyColor = (diff) => {
+  const getDifficultyStyles = (diff) => {
     switch (diff) {
-      case 'Easy': return 'text-emerald-400';
-      case 'Medium': return 'text-amber-400';
-      case 'Hard': return 'text-rose-400';
-      default: return 'text-on-surface-variant';
-    }
-  };
-
-  const getDifficultyBg = (diff) => {
-    switch (diff) {
-      case 'Easy': return 'bg-emerald-500/10 border-emerald-500/20';
-      case 'Medium': return 'bg-amber-500/10 border-amber-500/20';
-      case 'Hard': return 'bg-rose-500/10 border-rose-500/20';
+      case 'Easy': return 'bg-emerald-950/40 text-emerald-400 border-emerald-800/40';
+      case 'Medium': return 'bg-amber-950/40 text-amber-400 border-amber-800/40';
+      case 'Hard': return 'bg-rose-950/40 text-rose-400 border-rose-800/40';
       default: return 'bg-slate-900 border-slate-800';
     }
   };
@@ -59,13 +79,10 @@ const Dashboard = () => {
 
   if (loading) {
     return (
-      <div className="flex flex-col min-h-screen bg-background text-on-surface">
-        <Navbar />
-        <div className="flex-1 flex flex-col items-center justify-center p-8 font-mono">
-          <span className="material-symbols-outlined spinner-animate text-primary text-4xl mb-4">sync</span>
-          <p className="text-sm tracking-widest text-on-surface-variant">COMPILING DASHBOARD METRICS...</p>
-        </div>
-      </div>
+      <LoadingScreen
+        message="Loading Dashboard"
+        subtitle="Compiling your solved problems and submission metrics..."
+      />
     );
   }
 
@@ -74,7 +91,7 @@ const Dashboard = () => {
       <div className="flex flex-col min-h-screen bg-background text-on-surface">
         <Navbar />
         <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-4">
-          <span className="material-symbols-outlined text-rose-500 text-5xl">warning</span>
+          <Icon name="warning" className="text-rose-500 w-12 h-12 mb-2" />
           <h2 className="text-xl font-bold">{error || 'Dashboard metrics could not be loaded.'}</h2>
           <Link to="/problems" className="px-5 py-2.5 bg-primary text-xs font-bold rounded hover:opacity-90">
             BROWSE PROBLEMS ARCHIVE
@@ -88,10 +105,8 @@ const Dashboard = () => {
   const { solvedCounts, platformTotals } = activeStats;
   const { recentSubmissions } = stats;
 
-  // Filter recent submissions based on active arena preference
   const filteredSubmissions = (recentSubmissions || []).filter(sub => arena === 'dsa' ? sub.is_dsa : !sub.is_dsa);
 
-  // Ratios
   const overallPercentage = platformTotals.Total > 0 
     ? Math.round((solvedCounts.Total / platformTotals.Total) * 100) 
     : 0;
@@ -108,32 +123,30 @@ const Dashboard = () => {
     ? Math.round((solvedCounts.Hard / platformTotals.Hard) * 100) 
     : 0;
 
-  // Radial progress calculations
   const radius = 50;
   const circumference = 2 * Math.PI * radius;
   const strokeDashoffset = circumference - (overallPercentage / 100) * circumference;
 
-  // Categories definitions
   const dsaCategories = [
-    { name: 'Array', label: 'Arrays & Hashing', icon: 'grid_on', color: 'from-blue-600/10 to-cyan-500/10 text-cyan-400 border-cyan-500/30' },
-    { name: 'String', label: 'String Manipulation', icon: 'abc', color: 'from-emerald-600/10 to-teal-500/10 text-teal-400 border-teal-500/30' },
-    { name: 'Linked List', label: 'Linked Lists', icon: 'link', color: 'from-violet-600/10 to-purple-500/10 text-purple-400 border-purple-500/30' },
-    { name: 'Tree', label: 'Trees & Graphs', icon: 'account_tree', color: 'from-amber-600/10 to-orange-500/10 text-orange-400 border-orange-500/30' },
-    { name: 'Dynamic Programming', label: 'Dynamic Programming', icon: 'psychology', color: 'from-rose-600/10 to-pink-500/10 text-pink-400 border-pink-500/30' },
-    { name: 'Math', label: 'Math & Logic', icon: 'calculate', color: 'from-indigo-600/10 to-violet-500/10 text-violet-400 border-violet-500/30' },
-    { name: 'Stack', label: 'Stacks & Queues', icon: 'layers', color: 'from-fuchsia-600/10 to-rose-500/10 text-fuchsia-400 border-fuchsia-500/30' },
-    { name: 'Greedy', label: 'Greedy & Sorting', icon: 'stars', color: 'from-cyan-600/10 to-emerald-500/10 text-emerald-400 border-emerald-500/30' }
+    { name: 'Array', label: 'Arrays & Hashing', icon: 'code_blocks', color: 'from-blue-600/10 to-cyan-500/10 text-cyan-400 border-cyan-500/30' },
+    { name: 'String', label: 'String Manipulation', icon: 'description', color: 'from-emerald-600/10 to-teal-500/10 text-teal-400 border-teal-500/30' },
+    { name: 'Linked List', label: 'Linked Lists', icon: 'explore', color: 'from-violet-600/10 to-purple-500/10 text-purple-400 border-purple-500/30' },
+    { name: 'Tree', label: 'Trees & Graphs', icon: 'code_blocks', color: 'from-amber-600/10 to-orange-500/10 text-orange-400 border-orange-500/30' },
+    { name: 'Dynamic Programming', label: 'Dynamic Programming', icon: 'lightbulb', color: 'from-rose-600/10 to-pink-500/10 text-pink-400 border-pink-500/30' },
+    { name: 'Math', label: 'Math & Logic', icon: 'rule', color: 'from-indigo-600/10 to-violet-500/10 text-violet-400 border-violet-500/30' },
+    { name: 'Stack', label: 'Stacks & Queues', icon: 'rule', color: 'from-fuchsia-600/10 to-rose-500/10 text-fuchsia-400 border-fuchsia-500/30' },
+    { name: 'Greedy', label: 'Greedy & Sorting', icon: 'workspace_premium', color: 'from-cyan-600/10 to-emerald-500/10 text-emerald-400 border-emerald-500/30' }
   ];
 
   const cpCategories = [
-    { name: 'Greedy', label: 'Greedy Strategy', icon: 'stars', color: 'from-cyan-600/10 to-emerald-500/10 text-emerald-400 border-emerald-500/30' },
-    { name: 'Math', label: 'Competitive Math', icon: 'calculate', color: 'from-indigo-600/10 to-violet-500/10 text-violet-400 border-violet-500/30' },
-    { name: 'Number Theory', label: 'Number Theory', icon: 'filter_list', color: 'from-fuchsia-600/10 to-rose-500/10 text-fuchsia-400 border-fuchsia-500/30' },
-    { name: 'Graphs', label: 'Graph Algorithms', icon: 'schema', color: 'from-blue-600/10 to-cyan-500/10 text-cyan-400 border-cyan-500/30' },
-    { name: 'Dynamic Programming', label: 'Dynamic Programming', icon: 'psychology', color: 'from-rose-600/10 to-pink-500/10 text-pink-400 border-pink-500/30' },
-    { name: 'Constructive Algorithms', label: 'Constructive Logic', icon: 'construction', color: 'from-violet-600/10 to-purple-500/10 text-purple-400 border-purple-500/30' },
-    { name: 'Sorting', label: 'Sorting & Searching', icon: 'sort', color: 'from-emerald-600/10 to-teal-500/10 text-teal-400 border-teal-500/30' },
-    { name: 'Brute Force', label: 'Brute Force & Search', icon: 'search', color: 'from-amber-600/10 to-orange-500/10 text-orange-400 border-orange-500/30' }
+    { name: 'Greedy', label: 'Greedy Strategy', icon: 'workspace_premium', color: 'from-cyan-600/10 to-emerald-500/10 text-emerald-400 border-emerald-500/30' },
+    { name: 'Math', label: 'Competitive Math', icon: 'rule', color: 'from-indigo-600/10 to-violet-500/10 text-violet-400 border-violet-500/30' },
+    { name: 'Number Theory', label: 'Number Theory', icon: 'settings', color: 'from-fuchsia-600/10 to-rose-500/10 text-fuchsia-400 border-fuchsia-500/30' },
+    { name: 'Graphs', label: 'Graph Algorithms', icon: 'developer_board', color: 'from-blue-600/10 to-cyan-500/10 text-cyan-400 border-cyan-500/30' },
+    { name: 'Dynamic Programming', label: 'Dynamic Programming', icon: 'lightbulb', color: 'from-rose-600/10 to-pink-500/10 text-pink-400 border-pink-500/30' },
+    { name: 'Constructive Algorithms', label: 'Constructive Logic', icon: 'settings', color: 'from-violet-600/10 to-purple-500/10 text-purple-400 border-purple-500/30' },
+    { name: 'Sorting', label: 'Sorting & Searching', icon: 'rule', color: 'from-emerald-600/10 to-teal-500/10 text-teal-400 border-teal-500/30' },
+    { name: 'Brute Force', label: 'Brute Force & Search', icon: 'explore', color: 'from-amber-600/10 to-orange-500/10 text-orange-400 border-orange-500/30' }
   ];
 
   const activeCategories = arena === 'dsa' ? dsaCategories : cpCategories;
@@ -146,7 +159,6 @@ const Dashboard = () => {
         <Sidebar />
 
         <main className="flex-1 overflow-y-auto p-8 max-w-6xl mx-auto w-full space-y-6">
-          {/* Welcome User Banner */}
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-outline-variant/30 pb-6">
             <div className="space-y-1">
               <h1 className="text-3xl font-extrabold tracking-tighter text-on-surface">
@@ -158,7 +170,6 @@ const Dashboard = () => {
             </div>
             
             <div className="flex items-center gap-4 shrink-0 select-none">
-              {/* Sliding Pill Arena Toggle */}
               <div className="relative flex bg-surface-container border border-outline-variant p-1 rounded-full w-64 h-10">
                 <div 
                   className={`absolute top-1 bottom-1 rounded-full premium-transition w-[122px] ${
@@ -174,7 +185,7 @@ const Dashboard = () => {
                     arena === 'dsa' ? 'text-white' : 'text-on-surface-variant hover:text-on-surface'
                   }`}
                 >
-                  <span className="material-symbols-outlined text-xs">code_blocks</span>
+                  <Icon name="code_blocks" className="w-3.5 h-3.5 text-xs" />
                   DSA PRACTICE
                 </button>
                 
@@ -184,7 +195,7 @@ const Dashboard = () => {
                     arena === 'cp' ? 'text-white' : 'text-on-surface-variant hover:text-on-surface'
                   }`}
                 >
-                  <span className="material-symbols-outlined text-xs">terminal</span>
+                  <Icon name="terminal" className="w-3.5 h-3.5 text-xs" />
                   CP SANDBOX
                 </button>
               </div>
@@ -202,64 +213,65 @@ const Dashboard = () => {
             </div>
           </div>
 
-          {/* Stats Analytics Grid */}
           <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            
-            {/* Left Card: Big Radial Gauge */}
-            <div className="glass-panel p-6 rounded-xl border border-outline-variant flex flex-col items-center justify-center text-center space-y-4">
-              <h3 className="text-xs font-extrabold uppercase text-on-surface-variant tracking-wider">Overall Progress ({arena === 'dsa' ? 'DSA' : 'CP'})</h3>
-              
-              <div className="relative flex items-center justify-center w-36 h-36">
-                <svg className="w-full h-full transform -rotate-90">
-                  {/* Background Track */}
+            <div className="glass-panel p-6 rounded-xl border border-outline-variant/60 flex items-center gap-6 lg:col-span-1 justify-center lg:justify-start">
+              <div className="relative w-28 h-28 flex items-center justify-center shrink-0">
+                <svg className="w-full h-full transform -rotate-90" viewBox="0 0 120 120">
                   <circle
-                    cx="72"
-                    cy="72"
+                    cx="60"
+                    cy="60"
                     r={radius}
-                    className="stroke-surface-container"
+                    className="stroke-outline-variant/30"
                     strokeWidth="10"
                     fill="transparent"
                   />
-                  {/* Active Indicator */}
                   <circle
-                    cx="72"
-                    cy="72"
+                    cx="60"
+                    cy="60"
                     r={radius}
-                    className={arena === 'dsa' ? 'stroke-emerald-500' : 'stroke-primary'}
+                    className={`premium-transition ${
+                      arena === 'dsa' ? 'stroke-emerald-500' : 'stroke-primary'
+                    }`}
                     strokeWidth="10"
                     fill="transparent"
                     strokeDasharray={circumference}
                     strokeDashoffset={strokeDashoffset}
                     strokeLinecap="round"
-                    style={{ transition: 'stroke-dashoffset 0.8s ease-in-out' }}
                   />
                 </svg>
-                <div className="absolute flex flex-col items-center font-mono">
-                  <span className="text-3xl font-black text-on-surface">{overallPercentage}%</span>
-                  <span className="text-[10px] text-on-surface-variant font-sans uppercase font-bold tracking-wider">SOLVED</span>
+                <div className="absolute flex flex-col items-center">
+                  <span className="text-xl font-black font-mono leading-none">
+                    {overallPercentage}%
+                  </span>
+                  <span className="text-[9px] text-on-surface-variant font-extrabold mt-0.5 tracking-wider uppercase">
+                    Solved
+                  </span>
                 </div>
               </div>
 
-              <div className="text-xs text-on-surface-variant font-mono">
-                <strong className="text-on-surface text-lg font-bold">{solvedCounts.Total}</strong> solved of <strong className="text-on-surface font-bold">{platformTotals.Total}</strong> total
+              <div className="space-y-1">
+                <h3 className="text-base font-extrabold text-on-surface uppercase tracking-tight">
+                  {arena === 'dsa' ? 'DSA Analytics' : 'CP Performance'}
+                </h3>
+                <p className="text-[11px] text-on-surface-variant font-mono">
+                  Solved Cases: <strong className="text-on-surface">{solvedCounts.Total}</strong> / {platformTotals.Total}
+                </p>
+                <p className="text-[10px] text-on-surface-variant/70 leading-relaxed font-sans max-w-[180px]">
+                  Finish remaining challenges to boost your overall success score.
+                </p>
               </div>
             </div>
 
-            {/* Right Card: Difficulty Progression Bars */}
-            <div className="lg:col-span-2 glass-panel p-6 rounded-xl border border-outline-variant flex flex-col justify-between gap-6">
-              <h3 className="text-xs font-extrabold uppercase text-on-surface-variant tracking-wider">Difficulty Breakdown</h3>
+            <div className="glass-panel p-6 rounded-xl border border-outline-variant/60 lg:col-span-2 flex flex-col justify-center gap-4">
+              <h3 className="text-xs font-black uppercase text-on-surface-variant tracking-wider select-none">
+                Solved challenges by difficulty
+              </h3>
 
-              <div className="space-y-6">
-                {/* Easy Row */}
-                <div className="space-y-2">
-                  <div className="flex justify-between items-end text-xs">
-                    <span className="font-extrabold text-emerald-400 uppercase tracking-widest flex items-center gap-1.5">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                      Easy
-                    </span>
-                    <span className="font-mono text-on-surface-variant">
-                      <strong className="text-on-surface font-bold">{solvedCounts.Easy}</strong> / {platformTotals.Easy} ({easyPercentage}%)
-                    </span>
+              <div className="space-y-3.5">
+                <div className="space-y-1.5">
+                  <div className="flex justify-between text-[11px] font-mono select-none">
+                    <span className="text-emerald-400 font-extrabold">EASY ({solvedCounts.Easy}/{platformTotals.Easy})</span>
+                    <span className="text-on-surface-variant">{easyPercentage}%</span>
                   </div>
                   <div className="w-full bg-surface-container h-2.5 rounded-full overflow-hidden border border-outline-variant/20">
                     <div 
@@ -269,16 +281,10 @@ const Dashboard = () => {
                   </div>
                 </div>
 
-                {/* Medium Row */}
-                <div className="space-y-2">
-                  <div className="flex justify-between items-end text-xs">
-                    <span className="font-extrabold text-amber-400 uppercase tracking-widest flex items-center gap-1.5">
-                      <span className="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
-                      Medium
-                    </span>
-                    <span className="font-mono text-on-surface-variant">
-                      <strong className="text-on-surface font-bold">{solvedCounts.Medium}</strong> / {platformTotals.Medium} ({mediumPercentage}%)
-                    </span>
+                <div className="space-y-1.5">
+                  <div className="flex justify-between text-[11px] font-mono select-none">
+                    <span className="text-amber-400 font-extrabold">MEDIUM ({solvedCounts.Medium}/{platformTotals.Medium})</span>
+                    <span className="text-on-surface-variant">{mediumPercentage}%</span>
                   </div>
                   <div className="w-full bg-surface-container h-2.5 rounded-full overflow-hidden border border-outline-variant/20">
                     <div 
@@ -288,16 +294,10 @@ const Dashboard = () => {
                   </div>
                 </div>
 
-                {/* Hard Row */}
-                <div className="space-y-2">
-                  <div className="flex justify-between items-end text-xs">
-                    <span className="font-extrabold text-rose-400 uppercase tracking-widest flex items-center gap-1.5">
-                      <span className="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
-                      Hard
-                    </span>
-                    <span className="font-mono text-on-surface-variant">
-                      <strong className="text-on-surface font-bold">{solvedCounts.Hard}</strong> / {platformTotals.Hard} ({hardPercentage}%)
-                    </span>
+                <div className="space-y-1.5">
+                  <div className="flex justify-between text-[11px] font-mono select-none">
+                    <span className="text-rose-400 font-extrabold">HARD ({solvedCounts.Hard}/{platformTotals.Hard})</span>
+                    <span className="text-on-surface-variant">{hardPercentage}%</span>
                   </div>
                   <div className="w-full bg-surface-container h-2.5 rounded-full overflow-hidden border border-outline-variant/20">
                     <div 
@@ -308,13 +308,11 @@ const Dashboard = () => {
                 </div>
               </div>
             </div>
-
           </section>
 
-          {/* Explore Topics Section */}
           <section className="space-y-4">
             <h3 className="text-xs font-extrabold uppercase text-on-surface-variant tracking-wider flex items-center gap-2 select-none">
-              <span className="material-symbols-outlined text-sm">explore</span>
+              <Icon name="explore" className="w-4 h-4 text-sm" />
               Explore Coding Categories ({arena === 'dsa' ? 'DSA' : 'CP'})
             </h3>
             
@@ -327,9 +325,9 @@ const Dashboard = () => {
                 >
                   <div className="flex justify-between items-start">
                     <div className="w-10 h-10 rounded-lg bg-surface/50 border border-outline-variant/40 flex items-center justify-center">
-                      <span className="material-symbols-outlined text-lg">{category.icon}</span>
+                      <Icon name={category.icon} className="w-5 h-5 text-lg text-primary" />
                     </div>
-                    <span className="material-symbols-outlined text-sm opacity-0 group-hover:opacity-100 transition-opacity">arrow_forward</span>
+                    <Icon name="arrow_forward" className="w-4 h-4 text-sm opacity-0 group-hover:opacity-100 transition-opacity" />
                   </div>
                   
                   <div>
@@ -345,11 +343,10 @@ const Dashboard = () => {
             </div>
           </section>
 
-          {/* Recent Attempts History Table Section */}
           <section className="space-y-4">
             <div className="flex justify-between items-center select-none">
               <h3 className="text-xs font-extrabold uppercase text-on-surface-variant tracking-wider flex items-center gap-2">
-                <span className="material-symbols-outlined text-sm">history</span>
+                <Icon name="history" className="w-4 h-4 text-sm" />
                 Recent Evaluation Logs ({arena === 'dsa' ? 'DSA' : 'CP'})
               </h3>
               <span className="text-[10px] text-on-surface-variant/50 font-mono">SHOWING LAST 10 SUBMISSIONS</span>
@@ -360,77 +357,63 @@ const Dashboard = () => {
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="bg-surface border-b border-outline-variant font-mono text-[10px] text-on-surface-variant uppercase tracking-wider select-none">
+                      <tr className="bg-surface-container border-b border-outline-variant/60 text-[10px] font-bold text-on-surface uppercase tracking-wider font-sans select-none">
+                        <th className="py-4 px-6">Outcome</th>
                         <th className="py-4 px-6">Problem</th>
-                        <th className="py-4 px-6 text-center">Status</th>
-                        <th className="py-4 px-6 text-center">Language</th>
-                        <th className="py-4 px-6 text-center">Runtime</th>
-                        <th className="py-4 px-6">Submitted At</th>
-                        <th className="py-4 px-6 text-right">Archived Code</th>
+                        <th className="py-4 px-6">Language</th>
+                        <th className="py-4 px-6">Runtime</th>
+                        <th className="py-4 px-6">Date/Time</th>
+                        <th className="py-4 px-6 text-right">Source</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-outline-variant/30 text-xs">
+                    <tbody className="divide-y divide-outline-variant/20 font-sans text-xs">
                       {filteredSubmissions.map((sub) => (
-                        <tr key={sub.id} className="hover:bg-surface-container/30 premium-transition">
-                          
-                          {/* Problem Info */}
-                          <td className="py-4 px-6 font-semibold">
-                            <div className="flex flex-col gap-0.5">
-                              <Link 
-                                to={`/problem/${sub.problem_id}`} 
-                                className="hover:text-primary transition-colors text-on-surface font-bold flex items-center gap-2"
-                              >
-                                <span className="text-on-surface-variant font-mono text-[10px]">#{sub.problem_id}</span>
-                                <span>{sub.problem_title}</span>
-                              </Link>
-                              <div className="flex items-center gap-2 select-none">
-                                <span className={`text-[9px] uppercase font-bold tracking-wider font-sans ${getDifficultyColor(sub.difficulty)}`}>
-                                  {sub.difficulty}
-                                </span>
-                              </div>
-                            </div>
-                          </td>
-
-                          {/* Status Badge */}
-                          <td className="py-4 px-6 text-center select-none">
-                            <span className={`inline-block px-3 py-1 font-mono text-[10px] font-bold border rounded-full ${getStatusColor(sub.status)}`}>
+                        <tr 
+                          key={sub.id} 
+                          className="hover:bg-surface-container-low/40 premium-transition"
+                        >
+                          <td className="py-4 px-6 select-none">
+                            <span className={`px-2.5 py-1 rounded text-[9px] font-black uppercase tracking-wider border font-mono ${getStatusColor(sub.status)}`}>
                               {sub.status}
                             </span>
                           </td>
 
-                          {/* Language Code Tag */}
-                          <td className="py-4 px-6 text-center font-mono text-on-surface-variant select-none">
-                            <span className="bg-surface px-2.5 py-1 rounded border border-outline-variant/60">
+                          <td className="py-4 px-6 font-bold text-on-surface">
+                            <Link 
+                              to={`/problem/${sub.problem_id}`}
+                              className="hover:text-primary transition-colors flex items-center gap-1.5"
+                            >
+                              <span className="text-on-surface-variant font-mono text-[11px]">#{sub.problem_id}</span>
+                              {sub.problem_title}
+                            </Link>
+                          </td>
+
+                          <td className="py-4 px-6 select-none">
+                            <span className="text-[10px] font-mono font-bold uppercase bg-surface-container px-2 py-0.5 rounded border border-outline-variant/40 text-on-surface-variant">
                               {sub.language}
                             </span>
                           </td>
 
-                          {/* Runtime execution stat */}
-                          <td className="py-4 px-6 text-center font-mono text-on-surface select-none">
+                          <td className="py-4 px-6 font-mono text-on-surface-variant select-none">
                             {sub.runtime ? `${sub.runtime.toFixed(1)} ms` : 'N/A'}
                           </td>
 
-                          {/* Date/Time */}
                           <td className="py-4 px-6 text-on-surface-variant font-mono select-none">
                             {new Date(sub.created_at).toLocaleString()}
                           </td>
 
-                          {/* Cloudinary Code Download action Link */}
                           <td className="py-4 px-6 text-right select-none">
                             <div className="flex justify-end">
-                              <a 
-                                href={sub.code_cloudinary_url}
-                                target="_blank"
-                                rel="noopener noreferrer"
+                              <button 
+                                onClick={() => handleViewCode(sub.id)}
                                 className="h-8 px-3 bg-surface hover:bg-surface-container border border-outline-variant hover:border-primary text-on-surface hover:text-primary font-bold text-[10px] rounded flex items-center gap-1.5 premium-transition"
-                                title="Download Gzipped Source Code Archive"
+                                title="View Submitted Source Code"
                               >
-                                <span className="material-symbols-outlined text-sm">download</span>
-                                DOWNLOAD
-                              </a>
+                                <Icon name="code" className="w-3.5 h-3.5 text-sm" />
+                                CODE
+                              </button>
                             </div>
                           </td>
-
                         </tr>
                       ))}
                     </tbody>
@@ -439,7 +422,7 @@ const Dashboard = () => {
               </div>
             ) : (
               <div className="glass-panel text-center py-20 text-on-surface-variant border border-outline-variant rounded-xl flex flex-col items-center justify-center gap-4">
-                <span className="material-symbols-outlined text-4xl text-on-surface-variant/40">developer_board</span>
+                <Icon name="developer_board" className="w-12 h-12 text-on-surface-variant/40" />
                 <p className="italic text-sm">No recent submissions found for {arena === 'dsa' ? 'DSA' : 'CP'}. Kickstart your streak now!</p>
                 <Link 
                   to={`/problems?arena=${arena}`} 
@@ -452,6 +435,59 @@ const Dashboard = () => {
           </section>
         </main>
       </div>
+
+      {/* Code Viewer Loader Overlay */}
+      {fetchingCode && (
+        <LoadingScreen variant="overlay" message="Decompressing Source Code" />
+      )}
+
+      {/* Code Viewer Modal */}
+      {viewingCode !== null && (
+        <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-fade-in">
+          <div className="glass-panel border border-outline-variant max-w-3xl w-full max-h-[85vh] flex flex-col rounded-2xl overflow-hidden shadow-2xl animate-scale-up">
+            
+            {/* Modal Header */}
+            <div className="p-4 bg-surface-container border-b border-outline-variant/30 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <Icon name="code" className="w-5 h-5 text-primary" />
+                <div>
+                  <h3 className="font-extrabold text-sm text-on-surface tracking-tight">Source Code Viewer</h3>
+                  <p className="text-[10px] text-on-surface-variant font-mono uppercase">Language: {viewingLanguage}</p>
+                </div>
+              </div>
+              <button 
+                onClick={() => setViewingCode(null)}
+                className="p-1.5 hover:bg-surface-container-high rounded-full premium-transition text-on-surface-variant hover:text-on-surface"
+              >
+                <Icon name="close" className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Modal Content */}
+            <div className="flex-1 overflow-auto p-5 bg-background/30 font-mono text-[11px] text-on-surface select-text whitespace-pre-wrap leading-relaxed border-b border-outline-variant/30 scroll-smooth">
+              {viewingCode}
+            </div>
+
+            {/* Modal Footer */}
+            <div className="p-4 bg-surface flex justify-end gap-3">
+              <button
+                onClick={handleCopyCode}
+                className="px-4 py-2 border border-outline-variant hover:border-primary text-on-surface hover:text-primary text-[10px] font-extrabold tracking-widest rounded uppercase premium-transition flex items-center gap-1.5"
+              >
+                <Icon name={copySuccess ? 'check_circle' : 'content_copy'} className={`w-3.5 h-3.5 ${copySuccess ? 'text-emerald-400' : ''}`} />
+                {copySuccess ? 'Copied!' : 'Copy Code'}
+              </button>
+              <button
+                onClick={() => setViewingCode(null)}
+                className="px-5 py-2 bg-primary hover:bg-indigo-700 text-white text-[10px] font-extrabold tracking-widest rounded uppercase premium-transition"
+              >
+                Close
+              </button>
+            </div>
+
+          </div>
+        </div>
+      )}
     </div>
   );
 };

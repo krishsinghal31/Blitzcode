@@ -1,6 +1,7 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import LoadingScreen from './components/LoadingScreen';
 
 // Import Pages
 import LandingPage from './pages/LandingPage';
@@ -9,21 +10,35 @@ import ProblemDetail from './pages/ProblemDetail';
 import Dashboard from './pages/Dashboard';
 import Login from './pages/Login';
 import Signup from './pages/Signup';
+import CreateProblem from './pages/CreateProblem';
+import AdminPanel from './pages/AdminPanel';
 
 // Protected Route Guard Component
-const ProtectedRoute = ({ children }) => {
-  const { isAuthenticated, loading } = useAuth();
+const ProtectedRoute = ({ children, requireAdmin, requireSuperadmin }) => {
+  const { isAuthenticated, user, loading } = useAuth();
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen bg-background text-on-surface">
-        <span className="material-symbols-outlined spinner-animate text-primary text-4xl mb-4">sync</span>
-        <p className="font-mono text-sm tracking-widest text-on-surface-variant">LOADING USER SESSION...</p>
-      </div>
+      <LoadingScreen
+        message="Loading User Session"
+        subtitle="Verifying authentication token..."
+      />
     );
   }
 
-  return isAuthenticated ? children : <Navigate to="/login" replace />;
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (requireSuperadmin && user?.role !== 'superadmin') {
+    return <Navigate to="/problems" replace />;
+  }
+
+  if (requireAdmin && user?.role !== 'admin' && user?.role !== 'superadmin') {
+    return <Navigate to="/problems" replace />;
+  }
+
+  return children;
 };
 
 function App() {
@@ -54,6 +69,26 @@ function App() {
               </ProtectedRoute>
             } 
           />
+          <Route 
+            path="/admin/create-problem" 
+            element={
+              <ProtectedRoute requireAdmin={true}>
+                <CreateProblem />
+              </ProtectedRoute>
+            } 
+          />
+          <Route 
+            path="/admin/panel" 
+            element={
+              <ProtectedRoute requireAdmin={true}>
+                <AdminPanel />
+              </ProtectedRoute>
+            } 
+          />
+          <Route 
+            path="/superadmin/dashboard" 
+            element={<Navigate to="/admin/panel" replace />}
+          />
 
           {/* Catch-all Redirect */}
           <Route path="*" element={<Navigate to="/" replace />} />
@@ -64,3 +99,4 @@ function App() {
 }
 
 export default App;
+

@@ -30,9 +30,13 @@ const initDB = async () => {
         username VARCHAR(50) UNIQUE NOT NULL,
         email VARCHAR(100) UNIQUE NOT NULL,
         password_hash VARCHAR(255) NOT NULL,
+        role VARCHAR(20) DEFAULT 'user',
         created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
       );
     `);
+
+    // Ensure role column exists for backward compatibility
+    await client.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS role VARCHAR(20) DEFAULT \'user\';');
     
     // 2. Problems Table
     await client.query(`
@@ -98,9 +102,10 @@ const initDB = async () => {
     
     console.log('[DATABASE] Table bootstrapping completed successfully.');
     
-    // 5. Seed initial standard DSA problems (fully offline pre-baked test cases)
-    const { seedProblems } = require('./seeder');
+    // 5. Seed initial standard DSA problems & superadmin account
+    const { seedProblems, seedSuperAdmin } = require('./seeder');
     await seedProblems(client);
+    await seedSuperAdmin(client);
     
   } catch (error) {
     console.error('[DATABASE ERROR] Failed to bootstrap database tables:');

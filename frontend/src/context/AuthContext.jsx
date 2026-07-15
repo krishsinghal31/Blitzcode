@@ -38,11 +38,11 @@ export const AuthProvider = ({ children }) => {
     initializeAuth();
   }, [token]);
 
-  const registerUser = async (username, email, password) => {
+  const registerUser = async (username, email, password, adminKey) => {
     try {
       setLoading(true);
       console.log(`[AUTH CONTEXT] Registering developer: ${username}...`);
-      const response = await axios.post('/auth/register', { username, email, password });
+      const response = await axios.post('/auth/register', { username, email, password, adminKey });
       
       const { token: receivedToken, user: receivedUser } = response.data;
       localStorage.setItem('blitzcode_token', receivedToken);
@@ -71,7 +71,7 @@ export const AuthProvider = ({ children }) => {
       localStorage.setItem('blitzcode_token', receivedToken);
       setToken(receivedToken);
       setUser(receivedUser);
-      return { success: true };
+      return { success: true, user: receivedUser };
     } catch (error) {
       console.error('[AUTH CONTEXT ERROR] Login pipeline rejected:');
       console.error(error.response?.data?.error || error.message);

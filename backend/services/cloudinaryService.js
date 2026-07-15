@@ -72,6 +72,41 @@ const uploadSubmissionCode = async (codeContent, problemId, submissionNo, langua
   }
 };
 
+/**
+ * Fetches a gzipped file from the given Cloudinary secure URL and decompresses it back to a UTF-8 string.
+ * @param {string} url The secure download URL from Cloudinary.
+ * @returns {Promise<string>} The decompressed raw source code string.
+ */
+const downloadAndDecompressCode = async (url) => {
+  const axios = require('axios');
+  try {
+    console.log(`[CLOUDINARY] Initiating authenticated decompression for URL: ${url}`);
+
+    // Parse the public_id from the Cloudinary URL structure
+    const urlMatch = url.match(/\/raw\/upload\/v\d+\/(.+)$/);
+    if (!urlMatch) {
+      throw new Error('Malformed Cloudinary URL structure. Could not extract resource public ID.');
+    }
+    const publicId = urlMatch[1];
+
+    // Generate a secure signed URL to bypass any raw delivery restrictions
+    const signedUrl = cloudinary.utils.private_download_url(publicId, '', {
+      resource_type: 'raw',
+      type: 'upload',
+      expires_at: Math.floor(Date.now() / 1000) + 3600 // expires in 1 hour
+    });
+
+    const response = await axios.get(signedUrl, { responseType: 'arraybuffer' });
+    const buffer = Buffer.from(response.data);
+    const decompressed = zlib.gunzipSync(buffer).toString('utf-8');
+    return decompressed;
+  } catch (error) {
+    console.error(`[CLOUDINARY ERROR] Failed to download/decompress code from URL: ${url}`, error.message);
+    throw error;
+  }
+};
+
 module.exports = {
-  uploadSubmissionCode
+  uploadSubmissionCode,
+  downloadAndDecompressCode
 };

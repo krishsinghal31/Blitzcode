@@ -2,6 +2,8 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import { useAuth } from '../context/AuthContext';
+import Icon from '../components/Icon';
+import BlitzCodeLogo from '../components/BlitzCodeLogo';
 
 const LandingPage = () => {
   const { isAuthenticated } = useAuth();
@@ -14,7 +16,8 @@ const LandingPage = () => {
       <section className="flex-1 max-w-7xl mx-auto w-full px-8 py-20 flex flex-col lg:flex-row items-center justify-between gap-12 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-indigo-950/10 via-background to-background">
         <div className="flex-1 space-y-8 text-center lg:text-left">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-primary/25 bg-primary/5 text-xs text-primary font-mono font-bold tracking-wider uppercase select-none">
-            <span>⚡ NEXT-GEN COMPETITIVE CODING SANDBOX</span>
+            <BlitzCodeLogo showText={false} className="h-4 w-4" />
+            <span>NEXT-GEN COMPETITIVE CODING SANDBOX</span>
           </div>
 
           <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tighter text-on-surface leading-none">
@@ -38,7 +41,7 @@ const LandingPage = () => {
                   LeetCode Style
                 </div>
                 <h3 className="text-lg font-black text-on-surface flex items-center gap-2">
-                  <span className="material-symbols-outlined text-emerald-400">code_blocks</span>
+                  <Icon name="code_blocks" className="text-emerald-400 w-5 h-5" />
                   DSA PRACTICE
                 </h3>
                 <p className="text-xs text-on-surface-variant leading-relaxed">
@@ -61,7 +64,7 @@ const LandingPage = () => {
                   Codeforces Style
                 </div>
                 <h3 className="text-lg font-black text-on-surface flex items-center gap-2">
-                  <span className="material-symbols-outlined text-indigo-400">terminal</span>
+                  <Icon name="terminal" className="text-indigo-400 w-5 h-5" />
                   CP SANDBOX
                 </h3>
                 <p className="text-xs text-on-surface-variant leading-relaxed">
@@ -125,7 +128,7 @@ const LandingPage = () => {
             {/* Output log console footer */}
             <div className="mt-auto p-4 rounded bg-emerald-950/20 text-emerald-400 border border-emerald-900/30 flex items-center justify-between shrink-0">
               <span className="flex items-center gap-2 font-bold uppercase tracking-wider text-[10px]">
-                <span className="material-symbols-outlined text-sm font-bold animate-pulse">check_circle</span>
+                <Icon name="check_circle" className="text-emerald-400 w-4 h-4 animate-pulse" />
                 ALL 100 TEST CASES PASSED
               </span>
               <span className="text-[9px]">Time: 42ms | Memory: 14.1MB</span>
@@ -151,7 +154,7 @@ const LandingPage = () => {
             {/* Feature 1 */}
             <div className="glass-panel p-8 border border-outline-variant/60 rounded-xl space-y-4 hover:border-primary/20 premium-transition">
               <div className="w-12 h-12 rounded bg-primary/10 border border-primary/25 text-primary flex items-center justify-center">
-                <span className="material-symbols-outlined text-2xl font-bold">integration_instructions</span>
+                <Icon name="integration_instructions" className="text-primary w-6 h-6" />
               </div>
               <h3 className="text-lg font-bold text-on-surface">Interactive Monaco Editor</h3>
               <p className="text-xs text-on-surface-variant leading-relaxed">
@@ -162,7 +165,7 @@ const LandingPage = () => {
             {/* Feature 2 */}
             <div className="glass-panel p-8 border border-outline-variant/60 rounded-xl space-y-4 hover:border-secondary/20 premium-transition">
               <div className="w-12 h-12 rounded bg-secondary/10 border border-secondary/25 text-secondary flex items-center justify-center">
-                <span className="material-symbols-outlined text-2xl font-bold">network_check</span>
+                <Icon name="network_check" className="text-secondary w-6 h-6" />
               </div>
               <h3 className="text-lg font-bold text-on-surface">100 Edge Case Verification</h3>
               <p className="text-xs text-on-surface-variant leading-relaxed">
@@ -173,7 +176,7 @@ const LandingPage = () => {
             {/* Feature 3 */}
             <div className="glass-panel p-8 border border-outline-variant/60 rounded-xl space-y-4 hover:border-primary/20 premium-transition">
               <div className="w-12 h-12 rounded bg-primary/10 border border-primary/25 text-primary flex items-center justify-center">
-                <span className="material-symbols-outlined text-2xl font-bold">archive</span>
+                <Icon name="archive" className="text-primary w-6 h-6" />
               </div>
               <h3 className="text-lg font-bold text-on-surface">Gzip Cloudinary Archiving</h3>
               <p className="text-xs text-on-surface-variant leading-relaxed">
@@ -194,3 +197,4 @@ const LandingPage = () => {
 };
 
 export default LandingPage;
+

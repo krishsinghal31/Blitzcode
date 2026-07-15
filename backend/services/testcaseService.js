@@ -2,6 +2,8 @@ const db = require('../db');
 const { generateTestInputs } = require('./llmService');
 const { executeCode } = require('./pistonService');
 
+const activeGenerations = new Map(); // problemId -> Promise
+
 const getSmartOfflineFallback = (title) => {
   const cleanTitle = title.toLowerCase().replace(/[^a-z0-9]/g, '');
   
@@ -147,6 +149,36 @@ const ensureTestCasesExist = async (problemId, txClient = null) => {
       return { success: true, count: existingCount, cached: true };
     }
 
+    if (txClient) {
+      // Run immediately inside request-specific transaction
+      return await executeGeneration(problemId, queryExecutor);
+    }
+
+    // Check if background task is already executing
+    if (activeGenerations.has(problemId)) {
+      console.log(`[TESTCASE SERVICE] Problem ID ${problemId} is currently generating test cases. Awaiting active task...`);
+      await activeGenerations.get(problemId);
+      return { success: true, count: 0, cached: true };
+    }
+
+    console.log(`[TESTCASE SERVICE] Registering active generation task for Problem ID: ${problemId}...`);
+    const generationPromise = executeGeneration(problemId, queryExecutor);
+    activeGenerations.set(problemId, generationPromise);
+
+    try {
+      const result = await generationPromise;
+      return result;
+    } finally {
+      activeGenerations.delete(problemId);
+    }
+  } catch (error) {
+    console.error(`[TESTCASE SERVICE ERROR] ensureTestCasesExist wrapper failed for Problem ID ${problemId}:`, error);
+    throw error;
+  }
+};
+
+const executeGeneration = async (problemId, queryExecutor) => {
+  try {
     console.log(`[TESTCASE SERVICE] No edge-case test cases found for Problem ID: ${problemId}. Running lazily on-demand...`);
 
     // 2. Fetch the problem details required for LLM prompt context

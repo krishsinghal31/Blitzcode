@@ -231,6 +231,57 @@ if __name__ == '__main__':
   }
 };
 
-module.exports = {
-  seedProblems
+const seedSuperAdmin = async (client) => {
+  const bcrypt = require('bcryptjs');
+  try {
+    const email = process.env.SUPERADMIN_EMAIL?.trim().toLowerCase();
+    const password = process.env.SUPERADMIN_PASSWORD;
+    const username = process.env.SUPERADMIN_USERNAME?.trim() || 'superadmin';
+
+    if (!email || !password) {
+      console.warn('[DATABASE SEEDER] SUPERADMIN_EMAIL and SUPERADMIN_PASSWORD must be set in .env. Skipping superadmin sync.');
+      return;
+    }
+
+    console.log('[DATABASE SEEDER] Syncing superadmin account from .env...');
+    const salt = await bcrypt.genSalt(10);
+    const passwordHash = await bcrypt.hash(password, salt);
+
+    const byEmail = await client.query('SELECT id, role FROM users WHERE email = $1', [email]);
+
+    if (byEmail.rows.length > 0) {
+      const userId = byEmail.rows[0].id;
+      await client.query("UPDATE users SET role = 'user' WHERE role = 'superadmin' AND id != $1", [userId]);
+      await client.query(
+        "UPDATE users SET role = 'superadmin', password_hash = $1 WHERE id = $2",
+        [passwordHash, userId]
+      );
+      console.log(`[DATABASE SEEDER] User ${email} synced as superadmin from .env.`);
+      return;
+    }
+
+    const existingSuper = await client.query("SELECT id FROM users WHERE role = 'superadmin' LIMIT 1");
+    if (existingSuper.rows.length > 0) {
+      await client.query(
+        'UPDATE users SET email = $1, password_hash = $2 WHERE id = $3',
+        [email, passwordHash, existingSuper.rows[0].id]
+      );
+      console.log(`[DATABASE SEEDER] Superadmin account updated to ${email} from .env.`);
+      return;
+    }
+
+    await client.query(
+      'INSERT INTO users (username, email, password_hash, role) VALUES ($1, $2, $3, $4)',
+      [username, email, passwordHash, 'superadmin']
+    );
+    console.log(`[DATABASE SEEDER] Superadmin account created (${email}).`);
+  } catch (error) {
+    console.error('[DATABASE SEEDER ERROR] Failed to sync superadmin account:', error);
+  }
 };
+
+module.exports = {
+  seedProblems,
+  seedSuperAdmin
+};
+

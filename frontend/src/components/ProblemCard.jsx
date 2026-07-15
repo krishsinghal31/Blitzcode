@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import Icon from './Icon';
 
 const ProblemCard = ({ problem }) => {
   const getDifficultyStyles = (diff) => {
@@ -21,7 +22,7 @@ const ProblemCard = ({ problem }) => {
         {/* Solved Status Indicator Icon */}
         <div className="mt-1 flex items-center justify-center w-6 h-6 rounded-full bg-slate-900/80 border border-outline-variant">
           {problem.solved_count > 0 ? (
-            <span className="material-symbols-outlined text-emerald-400 text-sm font-bold">check</span>
+            <Icon name="check" className="text-emerald-400 w-4 h-4 font-bold" />
           ) : (
             <span className="w-1.5 h-1.5 rounded-full bg-slate-700"></span>
           )}
@@ -77,3 +78,4 @@ const ProblemCard = ({ problem }) => {
 };
 
 export default ProblemCard;
+

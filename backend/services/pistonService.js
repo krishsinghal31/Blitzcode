@@ -2,6 +2,16 @@ const axios = require('axios');
 const db = require('../db');
 require('dotenv').config();
 
+const STANDARD_CPP_HEADERS = `#include <bits/stdc++.h>
+using namespace std;
+`;
+
+const STANDARD_JAVA_IMPORTS = `import java.util.*;
+import java.io.*;
+import java.math.*;
+import java.text.*;
+`;
+
 const apiUrl = process.env.PISTON_API_URL || 'https://emkc.org/api/v2/piston';
 
 if (!apiUrl || apiUrl.includes('REPLACE_WITH_YOUR_PISTON_API_URL')) {
@@ -108,6 +118,14 @@ const executeCode = async (code, language, stdin, problemId = null) => {
     
     // Transparent wrapper harness appending for DSA problems
     let compiledCode = code;
+
+    // Auto-prepend standard headers/imports for C++ and Java
+    if (pistonLang === 'c++') {
+      compiledCode = STANDARD_CPP_HEADERS + '\n' + compiledCode;
+    } else if (pistonLang === 'java') {
+      compiledCode = STANDARD_JAVA_IMPORTS + '\n' + compiledCode;
+    }
+
     if (problemId) {
       const problemRes = await db.query('SELECT code_snippets, driver_codes FROM problems WHERE id = $1', [problemId]);
       if (problemRes.rows.length > 0) {
@@ -124,7 +142,7 @@ const executeCode = async (code, language, stdin, problemId = null) => {
           const driver = problem.driver_codes?.[driverKey] || '';
           if (driver && shouldAppendDriver(code, language)) {
             console.log(`[PISTON] Found DSA problem. Appending under-the-hood ${driverKey} driver code...`);
-            compiledCode = combineCodeAndDriver(code, driver, language);
+            compiledCode = combineCodeAndDriver(compiledCode, driver, language);
           } else if (driver) {
             console.log(`[PISTON] Found DSA problem, but user code contains custom entrypoint or standard input reading. Bypassing driver wrapper.`);
           }
@@ -210,7 +228,9 @@ const executeCode = async (code, language, stdin, problemId = null) => {
  * @param {number|null} problemId Optional problem database ID.
  * @returns {Promise<object>} The final submission result evaluation.
  */
-const batchEvaluateCode = async (code, language, testCases, problemId = null) => {
+const batchEvaluateCode = async (code, language, testCases, problemId = null, options = {}) => {
+  const { flexibleCompare = false } = options;
+  const { outputsMatch } = require('../utils/exampleParser');
   try {
     console.log(`[PISTON] Batch evaluating code against ${testCases.length} test cases using chunked execution...`);
 
@@ -271,7 +291,7 @@ const batchEvaluateCode = async (code, language, testCases, problemId = null) =>
             runtime_error: execResult.stderr
           };
         }
-      } else if (cleanActual !== cleanExpected) {
+      } else if (flexibleCompare ? !outputsMatch(cleanActual, cleanExpected) : cleanActual !== cleanExpected) {
         if (!firstFailedCase) {
           firstFailedCase = {
             index: i + 1,

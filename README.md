@@ -34,7 +34,7 @@ To ensure optimal storage footprint and compliance:
 
 ## 🗺️ Architectural Workflow
 
-```mermaid
+```
 graph TD
     Client([React SPA Client]) -->|1. Submit Solution| Express[Express API Server]
     Express -->|2. Compress Code & Archiving| Cloudinary[(Cloudinary Raw Gzip Storage)]
@@ -100,6 +100,10 @@ Verify the following applications are locally running on your host system:
    DATABASE_URL=postgresql://postgres:<your-password>@localhost:5432/blitzcode
    REDIS_URL=redis://localhost:6379
    JWT_SECRET=generate_a_cryptographically_secure_token_here
+   SUPERADMIN_EMAIL=superadmin@blitzcode.com
+   SUPERADMIN_PASSWORD=your_secure_superadmin_password
+   SUPERADMIN_USERNAME=superadmin
+   ADMIN_SECRET_KEY=your_admin_registration_secret
    OPENAI_API_KEY=your_openai_api_key_goes_here
    PISTON_API_URL=https://emkc.org/api/v2/piston
    CLOUDINARY_CLOUD_NAME=your_cloudinary_cloud_name

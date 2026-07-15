@@ -24,7 +24,8 @@ const authMiddleware = (req, res, next) => {
     // Append user details to the request object
     req.user = {
       id: decoded.id,
-      username: decoded.username
+      username: decoded.username,
+      role: decoded.role || 'user'
     };
 
     next();

@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import Navbar from '../components/Navbar';
+import BlitzCodeLogo from '../components/BlitzCodeLogo';
+import Icon from '../components/Icon';
 
 const Login = () => {
   const [email, setEmail] = useState('');
@@ -21,7 +23,12 @@ const Login = () => {
 
     const result = await loginUser(email, password);
     if (result.success) {
-      navigate('/problems');
+      const role = result.user?.role;
+      if (role === 'superadmin' || role === 'admin') {
+        navigate('/admin/panel');
+      } else {
+        navigate('/problems');
+      }
     } else {
       setFormError(result.error);
     }
@@ -35,14 +42,16 @@ const Login = () => {
         <div className="w-full max-w-md glass-panel p-8 rounded-2xl shadow-2xl border border-outline-variant/60">
           
           <div className="text-center mb-8 space-y-2">
-            <span className="text-3xl">⚡</span>
+            <div className="flex justify-center mb-1">
+              <BlitzCodeLogo showText={false} className="h-10 w-10" />
+            </div>
             <h2 className="text-2xl font-black tracking-tighter text-on-surface">Welcome Back</h2>
             <p className="text-xs text-on-surface-variant">Verify credentials to re-enter the coding sandbox.</p>
           </div>
 
           {formError && (
             <div className="bg-rose-950/30 border border-rose-900/40 text-rose-400 p-3 rounded mb-6 text-xs flex items-start gap-2.5">
-              <span className="material-symbols-outlined text-sm mt-0.5">error</span>
+              <Icon name="error" className="w-4 h-4 mt-0.5 shrink-0" />
               <span>{formError}</span>
             </div>
           )}
@@ -81,7 +90,7 @@ const Login = () => {
             >
               {loading ? (
                 <div className="flex items-center gap-2">
-                  <span className="material-symbols-outlined spinner-animate text-lg">sync</span>
+                  <Icon name="sync" className="spinner-animate w-4 h-4" />
                   <span>AUTHENTICATING CLIENT...</span>
                 </div>
               ) : (
@@ -106,3 +115,4 @@ const Login = () => {
 };
 
 export default Login;
+

@@ -3,6 +3,8 @@ import { useParams, Link } from 'react-router-dom';
 import axios from 'axios';
 import Navbar from '../components/Navbar';
 import Sidebar from '../components/Sidebar';
+import Icon from '../components/Icon';
+import LoadingScreen from '../components/LoadingScreen';
 import CodeEditor from '../components/CodeEditor';
 import ConsolePane from '../components/ConsolePane';
 
@@ -30,6 +32,36 @@ const ProblemDetail = () => {
   const [isTopicsExpanded, setIsTopicsExpanded] = useState(false);
   const [expandedHints, setExpandedHints] = useState({});
 
+  // Code Viewer States
+  const [viewingCode, setViewingCode] = useState(null);
+  const [viewingLanguage, setViewingLanguage] = useState('');
+  const [fetchingCode, setFetchingCode] = useState(false);
+  const [copySuccess, setCopySuccess] = useState(false);
+
+  const handleViewCode = async (submissionId) => {
+    setFetchingCode(true);
+    setCopySuccess(false);
+    try {
+      console.log(`[WORKSPACE] Fetching code for submission: ${submissionId}`);
+      const response = await axios.get(`/submissions/${submissionId}/code`);
+      setViewingCode(response.data.code);
+      setViewingLanguage(response.data.language);
+    } catch (err) {
+      console.error('[WORKSPACE ERROR] Failed to fetch submission code:', err);
+      alert('Failed to retrieve submission code. Please verify your Cloudinary storage is active.');
+    } finally {
+      setFetchingCode(false);
+    }
+  };
+
+  const handleCopyCode = () => {
+    if (viewingCode) {
+      navigator.clipboard.writeText(viewingCode);
+      setCopySuccess(true);
+      setTimeout(() => setCopySuccess(false), 2000);
+    }
+  };
+
   // Testing runs & executions states
   const [customInput, setCustomInput] = useState('');
   const [runResult, setRunResult] = useState(null);
@@ -55,8 +87,14 @@ const ProblemDetail = () => {
           javascript: snippets.javascript || ''
         });
         
-        // Load default customInput from the first sample case input
-        if (loadedProblem.samples && loadedProblem.samples.length > 0) {
+        // Load default customInput from first example if available
+        if (loadedProblem.examples && loadedProblem.examples.length > 0) {
+          const firstText = loadedProblem.examples[0].example_text || '';
+          const inputMatch = firstText.match(/Input:\s*([\s\S]*?)(?=\nOutput:|\nExplanation:|$)/i);
+          if (inputMatch) {
+            setCustomInput(inputMatch[1].trim());
+          }
+        } else if (loadedProblem.samples && loadedProblem.samples.length > 0) {
           setCustomInput(loadedProblem.samples[0].input);
         }
       } catch (err) {
@@ -86,30 +124,36 @@ const ProblemDetail = () => {
     }
   };
 
-  // Trigger standard Run Code execution (runs single standard case in sandboxed console)
-  const handleRunCode = async () => {
+  const executeRun = async (useCustomInput = false) => {
     setIsRunning(true);
     setRunResult(null);
-    console.log('[WORKSPACE] Triggering single standard Run Code check...');
+    console.log(`[WORKSPACE] Triggering Run Code check (${useCustomInput ? 'custom input' : 'examples'})...`);
     try {
       const payload = {
         problemId: parseInt(id),
         code: codes[language],
         language,
-        isRunOnly: true,
-        customInput: customInput
+        isRunOnly: true
       };
-      
+
+      if (useCustomInput && customInput.trim()) {
+        payload.customInput = customInput;
+      }
+
       const res = await axios.post('/submissions/submit', payload);
-      
+      const totalCases = res.data.total_test_cases || res.data.passed_test_cases || 1;
+
       setRunResult({
         status: res.data.status,
         time: res.data.runtime,
         memory: res.data.memory,
         passed_test_cases: res.data.passed_test_cases,
+        total_test_cases: totalCases,
         compile_output: res.data.compile_error,
         stderr: res.data.runtime_error,
-        stdout: res.data.status === 'Accepted' ? 'All sample test cases passed successfully!' : res.data.sample_actual,
+        stdout: res.data.status === 'Accepted'
+          ? `All ${totalCases} example test case${totalCases !== 1 ? 's' : ''} passed!`
+          : res.data.sample_actual,
         sample_input: res.data.sample_input,
         sample_expected: res.data.sample_expected,
         sample_actual: res.data.sample_actual
@@ -128,6 +172,9 @@ const ProblemDetail = () => {
       setIsRunning(false);
     }
   };
+
+  const handleRunCode = () => executeRun(false);
+  const handleRunCustom = () => executeRun(true);
 
   // Trigger complete 100 edge test cases validation
   const handleSubmitCode = async () => {
@@ -170,10 +217,10 @@ const ProblemDetail = () => {
 
   if (loadingProblem) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen bg-background text-on-surface">
-        <span className="material-symbols-outlined spinner-animate text-primary text-4xl mb-4">sync</span>
-        <p className="font-mono text-sm tracking-widest text-on-surface-variant">LOADING YOUR DEVELOPMENT CONTAINER...</p>
-      </div>
+      <LoadingScreen
+        message="Loading Problem Workspace"
+        subtitle="Fetching problem details and preparing your editor..."
+      />
     );
   }
 
@@ -182,7 +229,7 @@ const ProblemDetail = () => {
       <div className="flex flex-col min-h-screen bg-background text-on-surface">
         <Navbar />
         <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-4">
-          <span className="material-symbols-outlined text-rose-500 text-5xl">warning</span>
+          <Icon name="warning" className="text-rose-500 w-12 h-12 mb-2" />
           <h2 className="text-xl font-bold">{problemError || 'Problem details could not be loaded.'}</h2>
           <Link to="/problems" className="px-5 py-2.5 bg-primary text-xs font-bold rounded hover:opacity-90">
             RETURN TO ARCHIVE
@@ -215,7 +262,7 @@ const ProblemDetail = () => {
                       : 'border-transparent text-on-surface-variant hover:text-on-surface'
                   }`}
                 >
-                  <span className="material-symbols-outlined text-sm">description</span>
+                  <Icon name="description" className="w-4 h-4" />
                   DESCRIPTION
                 </button>
                 <button 
@@ -226,7 +273,7 @@ const ProblemDetail = () => {
                       : 'border-transparent text-on-surface-variant hover:text-on-surface'
                   }`}
                 >
-                  <span className="material-symbols-outlined text-sm">history</span>
+                  <Icon name="history" className="w-4 h-4" />
                   ATTEMPTS HISTORY ({submissions.length})
                 </button>
               </div>
@@ -279,11 +326,9 @@ const ProblemDetail = () => {
                               : 'bg-surface-container hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface border-outline-variant/60'
                           }`}
                         >
-                          <span className="material-symbols-outlined text-[12px] leading-none">sell</span>
+                          <Icon name="sell" className="w-3.5 h-3.5" />
                           <span>TOPICS</span>
-                          <span className="material-symbols-outlined text-[12px] leading-none transition-transform duration-300" style={{ transform: isTopicsExpanded ? 'rotate(180deg)' : 'none' }}>
-                            keyboard_arrow_down
-                          </span>
+                          <Icon name="keyboard_arrow_down" className="w-3 h-3 transition-transform duration-300" style={{ transform: isTopicsExpanded ? 'rotate(180deg)' : 'none' }} />
                         </button>
                       )}
                     </div>
@@ -311,7 +356,7 @@ const ProblemDetail = () => {
                   {/* Examples Section */}
                   <div className="space-y-4 border-t border-outline-variant/30 pt-6">
                     <h3 className="text-xs font-black uppercase font-sans text-on-surface tracking-wider select-none flex items-center gap-1.5">
-                      <span className="material-symbols-outlined text-sm">view_carousel</span>
+                      <Icon name="sticky_note_2" className="w-4 h-4" />
                       EXAMPLES
                     </h3>
                     {problem.examples && problem.examples.length > 0 ? (
@@ -333,7 +378,7 @@ const ProblemDetail = () => {
                   {problem.constraints && problem.constraints.length > 0 && (
                     <div className="space-y-3 pt-6 border-t border-outline-variant/30 mt-6 select-text">
                       <h3 className="text-xs font-black uppercase font-sans text-on-surface tracking-wider select-none flex items-center gap-1.5">
-                        <span className="material-symbols-outlined text-sm">rule</span>
+                        <Icon name="rule" className="w-4 h-4" />
                         CONSTRAINTS
                       </h3>
                       <ul className="list-disc pl-5 space-y-1.5 text-xs text-on-surface-variant leading-relaxed">
@@ -350,7 +395,7 @@ const ProblemDetail = () => {
                   {problem.hints && problem.hints.length > 0 && (
                     <div className="space-y-3 pt-6 border-t border-outline-variant/30 mt-6 select-none">
                       <h3 className="text-xs font-black uppercase font-sans text-on-surface tracking-wider select-none flex items-center gap-1.5 mb-1">
-                        <span className="material-symbols-outlined text-sm">lightbulb</span>
+                        <Icon name="lightbulb" className="w-4 h-4 text-amber-400" />
                         PROBLEM HINTS
                       </h3>
                       
@@ -371,14 +416,10 @@ const ProblemDetail = () => {
                                 className="w-full flex items-center justify-between px-4 py-3 text-left font-sans text-xs font-extrabold text-on-surface-variant hover:text-on-surface"
                               >
                                 <span className="flex items-center gap-2">
-                                  <span className={`material-symbols-outlined text-sm ${isHintOpen ? 'text-primary' : 'text-on-surface-variant'}`}>
-                                    {isHintOpen ? 'emoji_objects' : 'tungsten'}
-                                  </span>
+                                  <Icon name="lightbulb" className={`w-4 h-4 ${isHintOpen ? 'text-primary' : 'text-on-surface-variant'}`} />
                                   Hint #{idx + 1}
                                 </span>
-                                <span className="material-symbols-outlined text-lg leading-none transition-transform duration-300" style={{ transform: isHintOpen ? 'rotate(180deg)' : 'none' }}>
-                                  expand_more
-                                </span>
+                                <Icon name="keyboard_arrow_down" className="w-4 h-4 transition-transform duration-300" style={{ transform: isHintOpen ? 'rotate(180deg)' : 'none' }} />
                               </button>
                               
                               {isHintOpen && (
@@ -399,10 +440,7 @@ const ProblemDetail = () => {
               {leftTab === 'submissions' && (
                 <div className="space-y-4">
                   {loadingSubmissions ? (
-                    <div className="flex flex-col items-center justify-center py-20 text-on-surface-variant font-mono">
-                      <span className="material-symbols-outlined spinner-animate text-primary text-2xl mb-4">sync</span>
-                      <p className="text-[10px] tracking-widest">LOADING ATTEMPTS...</p>
-                    </div>
+                    <LoadingScreen variant="inline" message="Loading Attempts" />
                   ) : submissions.length > 0 ? (
                     <div className="space-y-3">
                       {submissions.map((sub) => (
@@ -429,17 +467,14 @@ const ProblemDetail = () => {
                             </div>
                           </div>
 
-                          {/* DOWNLOAD CODE FROM CLOUDINARY LINK */}
-                          <a 
-                            href={sub.code_cloudinary_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
+                          <button 
+                            onClick={() => handleViewCode(sub.id)}
                             className="px-3.5 py-1.5 bg-background border border-outline-variant hover:border-primary text-on-surface hover:text-primary text-[10px] font-bold rounded flex items-center gap-1.5 premium-transition"
-                            title="Download Gzipped Source Code Archive"
+                            title="View Submitted Source Code"
                           >
-                            <span className="material-symbols-outlined text-sm">download</span>
-                            CODE (.gz)
-                          </a>
+                            <Icon name="code" className="w-3.5 h-3.5" />
+                            CODE
+                          </button>
                         </div>
                       ))}
                     </div>
@@ -480,8 +515,10 @@ const ProblemDetail = () => {
                 submissionResult={submissionResult}
                 customInput={customInput}
                 onCustomInputChange={setCustomInput}
+                onRunCustom={handleRunCustom}
                 isRunning={isRunning}
                 isSubmitting={isSubmitting}
+                exampleCount={problem?.examples?.length || problem?.samples?.length || 0}
               />
             </div>
           </section>
@@ -495,7 +532,7 @@ const ProblemDetail = () => {
           to="/problems" 
           className="px-4 py-2 border border-outline hover:bg-surface-container text-on-surface-variant hover:text-on-surface font-extrabold text-[10px] tracking-wider rounded premium-transition flex items-center gap-1.5"
         >
-          <span className="material-symbols-outlined text-sm font-bold">arrow_back</span>
+          <Icon name="arrow_back" className="w-3.5 h-3.5" />
           PROBLEM LIST
         </Link>
 
@@ -505,7 +542,7 @@ const ProblemDetail = () => {
             disabled={isRunning || isSubmitting}
             className="h-10 px-5 flex items-center gap-2 bg-transparent border border-secondary text-secondary font-extrabold text-[10px] tracking-wider hover:bg-secondary/5 transition-all active:scale-95 rounded disabled:opacity-50"
           >
-            <span className="material-symbols-outlined text-sm font-bold">play_arrow</span>
+            <Icon name="play_arrow" className="w-3.5 h-3.5" />
             RUN CODE
           </button>
 
@@ -514,11 +551,64 @@ const ProblemDetail = () => {
             disabled={isRunning || isSubmitting}
             className="h-10 px-6 flex items-center gap-2 bg-primary text-white font-extrabold text-[10px] tracking-wider hover:bg-indigo-700 transition-all active:scale-95 rounded disabled:opacity-50 shadow-lg shadow-primary/10"
           >
-            <span className="material-symbols-outlined text-sm font-bold">rocket_launch</span>
+            <Icon name="rocket_launch" className="w-3.5 h-3.5" />
             SUBMIT SOLUTION
           </button>
         </div>
       </div>
+
+      {/* Code Viewer Loader Overlay */}
+      {fetchingCode && (
+        <LoadingScreen variant="overlay" message="Decompressing Source Code" />
+      )}
+
+      {/* Code Viewer Modal */}
+      {viewingCode !== null && (
+        <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-fade-in">
+          <div className="glass-panel border border-outline-variant max-w-3xl w-full max-h-[85vh] flex flex-col rounded-2xl overflow-hidden shadow-2xl animate-scale-up">
+            
+            {/* Modal Header */}
+            <div className="p-4 bg-surface-container border-b border-outline-variant/30 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <Icon name="code" className="w-5 h-5 text-primary" />
+                <div>
+                  <h3 className="font-extrabold text-sm text-on-surface tracking-tight">Source Code Viewer</h3>
+                  <p className="text-[10px] text-on-surface-variant font-mono uppercase">Language: {viewingLanguage}</p>
+                </div>
+              </div>
+              <button 
+                onClick={() => setViewingCode(null)}
+                className="p-1.5 hover:bg-surface-container-high rounded-full premium-transition text-on-surface-variant hover:text-on-surface"
+              >
+                <Icon name="close" className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Modal Content */}
+            <div className="flex-1 overflow-auto p-5 bg-background/30 font-mono text-[11px] text-on-surface select-text whitespace-pre-wrap leading-relaxed border-b border-outline-variant/30 scroll-smooth">
+              {viewingCode}
+            </div>
+
+            {/* Modal Footer */}
+            <div className="p-4 bg-surface flex justify-end gap-3">
+              <button
+                onClick={handleCopyCode}
+                className="px-4 py-2 border border-outline-variant hover:border-primary text-on-surface hover:text-primary text-[10px] font-extrabold tracking-widest rounded uppercase premium-transition flex items-center gap-1.5"
+              >
+                <Icon name={copySuccess ? 'check_circle' : 'content_copy'} className={`w-3.5 h-3.5 ${copySuccess ? 'text-emerald-400' : ''}`} />
+                {copySuccess ? 'Copied!' : 'Copy Code'}
+              </button>
+              <button
+                onClick={() => setViewingCode(null)}
+                className="px-5 py-2 bg-primary hover:bg-indigo-700 text-white text-[10px] font-extrabold tracking-widest rounded uppercase premium-transition"
+              >
+                Close
+              </button>
+            </div>
+
+          </div>
+        </div>
+      )}
     </div>
   );
 };
@@ -644,7 +734,7 @@ const renderExampleCard = (ex, idx) => {
   return (
     <div key={idx} className="bg-surface-container-low border border-outline-variant/60 p-5 rounded-xl font-sans text-xs space-y-3 glass-panel my-4 hover:border-outline premium-transition select-text">
       <div className="text-[10px] font-black text-secondary uppercase font-sans tracking-widest flex items-center gap-1.5 select-none">
-        <span className="material-symbols-outlined text-sm">sticky_note_2</span>
+        <Icon name="sticky_note_2" className="w-4 h-4" />
         EXAMPLE {ex.example_num || idx + 1}
       </div>
       

@@ -4,6 +4,7 @@ import axios from 'axios';
 import Navbar from '../components/Navbar';
 import Sidebar from '../components/Sidebar';
 import ProblemCard from '../components/ProblemCard';
+import LoadingScreen from '../components/LoadingScreen';
 
 const ProblemLibrary = () => {
   const [problems, setProblems] = useState([]);
@@ -147,101 +148,132 @@ const ProblemLibrary = () => {
             </div>
           )}
 
-          {/* Arena-aware Stats Cards */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 shrink-0">
-            <div className="glass-panel p-4 rounded-lg border border-outline-variant/60 font-mono text-center">
-              <div className="text-[10px] text-on-surface-variant font-sans uppercase font-bold tracking-wider">AVAILABLE PROBLEMS</div>
-              <div className="text-2xl font-black text-on-surface mt-1">{stats.Total}</div>
-            </div>
-            <div className="glass-panel p-4 rounded-lg border border-outline-variant/60 font-mono text-center border-l-2 border-l-emerald-500/40">
-              <div className="text-[10px] text-emerald-400 font-sans uppercase font-bold tracking-wider">EASY</div>
-              <div className="text-2xl font-black text-emerald-400 mt-1">{stats.Easy}</div>
-            </div>
-            <div className="glass-panel p-4 rounded-lg border border-outline-variant/60 font-mono text-center border-l-2 border-l-amber-500/40">
-              <div className="text-[10px] text-amber-400 font-sans uppercase font-bold tracking-wider">MEDIUM</div>
-              <div className="text-2xl font-black text-amber-400 mt-1">{stats.Medium}</div>
-            </div>
-            <div className="glass-panel p-4 rounded-lg border border-outline-variant/60 font-mono text-center border-l-2 border-l-rose-500/40">
-              <div className="text-[10px] text-rose-400 font-sans uppercase font-bold tracking-wider">HARD</div>
-              <div className="text-2xl font-black text-rose-400 mt-1">{stats.Hard}</div>
-            </div>
-          </div>
-
-          {/* Horizontal Topic Chip Slider */}
-          <div 
-            className="w-full overflow-x-auto py-1 shrink-0 select-none"
-            style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
-          >
-            <div className="flex gap-2 min-w-max">
-              {activeTopics.map((t) => (
-                <button
-                  key={t}
-                  onClick={() => setSearchParams({ arena, topic: t })}
-                  className={`px-4 py-1.5 text-[10px] font-extrabold uppercase tracking-wider border rounded-full font-mono premium-transition ${
-                    topic === t
-                      ? (arena === 'dsa' 
-                          ? 'bg-emerald-950/40 text-emerald-400 border-emerald-800/40 shadow-sm shadow-emerald-500/10'
-                          : 'bg-primary/20 text-primary border-primary/30 shadow-sm shadow-primary/10')
-                      : 'bg-surface hover:bg-surface-container border-outline-variant text-on-surface-variant hover:text-on-surface'
-                  }`}
-                >
-                  {t}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Filtering Control Bar */}
-          <div className="flex flex-col sm:flex-row items-center gap-4 bg-surface p-4 rounded-lg border border-outline-variant/60 shrink-0">
-            {/* Search Input */}
-            <div className="w-full sm:flex-1 relative">
-              <span className="material-symbols-outlined text-on-surface-variant text-lg absolute left-3 top-2.5">search</span>
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={`Search ${arena === 'dsa' ? 'DSA' : 'CP'} problems...`}
-                className="w-full bg-background border border-outline-variant pl-10 pr-4 py-2.5 rounded text-xs text-on-surface focus:outline-none glow-indigo font-mono"
-              />
-            </div>
-
-            {/* Difficulty Chips Filters */}
-            <div className="flex gap-2 self-start sm:self-auto select-none">
-              {['All', 'Easy', 'Medium', 'Hard'].map((diff) => (
-                <button
-                  key={diff}
-                  onClick={() => setSelectedDifficulty(diff)}
-                  className={`px-4 py-2 text-[10px] font-extrabold uppercase tracking-widest border rounded font-sans premium-transition ${
-                    selectedDifficulty === diff
-                      ? (arena === 'dsa' 
-                          ? 'bg-emerald-500 text-white border-emerald-500 shadow-md shadow-emerald-500/10'
-                          : 'bg-primary text-white border-primary shadow-md shadow-primary/10')
-                      : 'bg-background hover:bg-surface-container border-outline text-on-surface-variant hover:text-on-surface'
-                  }`}
-                >
-                  {diff}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Problems List */}
-          <div className="space-y-4">
-            {loading ? (
-              <div className="flex flex-col items-center justify-center py-20 text-on-surface-variant font-mono">
-                <span className="material-symbols-outlined spinner-animate text-primary text-4xl mb-4">sync</span>
-                <p className="text-xs tracking-widest">LOADING PROBLEMS ARCHIVE...</p>
+          {arena === 'cp' ? (
+            <div className="glass-panel text-center py-20 px-6 border border-outline-variant/60 rounded-2xl flex flex-col items-center justify-center gap-6 animate-fade-in max-w-xl mx-auto mt-8 shadow-xl">
+              <div className="w-16 h-16 bg-primary/10 border border-primary/20 rounded-full flex items-center justify-center text-primary shadow-lg shadow-primary/5 animate-pulse">
+                <span className="material-symbols-outlined text-3xl">terminal</span>
               </div>
-            ) : filteredProblems.length > 0 ? (
-              filteredProblems.map((problem) => (
-                <ProblemCard key={problem.id} problem={problem} />
-              ))
-            ) : (
-              <div className="glass-panel text-center py-20 text-on-surface-variant italic border border-outline-variant rounded-lg">
-                No matching coding problems found matching criteria.
+              <div className="space-y-2">
+                <h2 className="text-xl font-extrabold tracking-tight text-on-surface">No problems added yet</h2>
+                <p className="text-xs text-on-surface-variant max-w-sm mx-auto leading-relaxed">
+                  Problems will be added soon.
+                </p>
               </div>
-            )}
-          </div>
+              <div className="border-t border-outline-variant/30 pt-4 w-full max-w-xs text-xs font-semibold text-primary font-mono select-none">
+                Have a good day!
+              </div>
+            </div>
+          ) : (
+            <>
+              {/* Arena-aware Stats Cards */}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 shrink-0">
+                <div className="glass-panel p-4 rounded-lg border border-outline-variant/60 font-mono text-center">
+                  <div className="text-[10px] text-on-surface-variant font-sans uppercase font-bold tracking-wider">AVAILABLE PROBLEMS</div>
+                  <div className="text-2xl font-black text-on-surface mt-1">{stats.Total}</div>
+                </div>
+                <div className="glass-panel p-4 rounded-lg border border-outline-variant/60 font-mono text-center border-l-2 border-l-emerald-500/40">
+                  <div className="text-[10px] text-emerald-400 font-sans uppercase font-bold tracking-wider">EASY</div>
+                  <div className="text-2xl font-black text-emerald-400 mt-1">{stats.Easy}</div>
+                </div>
+                <div className="glass-panel p-4 rounded-lg border border-outline-variant/60 font-mono text-center border-l-2 border-l-amber-500/40">
+                  <div className="text-[10px] text-amber-400 font-sans uppercase font-bold tracking-wider">MEDIUM</div>
+                  <div className="text-2xl font-black text-amber-400 mt-1">{stats.Medium}</div>
+                </div>
+                <div className="glass-panel p-4 rounded-lg border border-outline-variant/60 font-mono text-center border-l-2 border-l-rose-500/40">
+                  <div className="text-[10px] text-rose-400 font-sans uppercase font-bold tracking-wider">HARD</div>
+                  <div className="text-2xl font-black text-rose-400 mt-1">{stats.Hard}</div>
+                </div>
+              </div>
+
+              {/* Horizontal Topic Chip Slider */}
+              <div 
+                className="w-full overflow-x-auto py-1 shrink-0 select-none"
+                style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+              >
+                <div className="flex gap-2 min-w-max">
+                  {activeTopics.map((t) => (
+                    <button
+                      key={t}
+                      onClick={() => setSearchParams({ arena, topic: t })}
+                      className={`px-4 py-1.5 text-[10px] font-extrabold uppercase tracking-wider border rounded-full font-mono premium-transition ${
+                        topic === t
+                          ? (arena === 'dsa' 
+                              ? 'bg-emerald-950/40 text-emerald-400 border-emerald-800/40 shadow-sm shadow-emerald-500/10'
+                              : 'bg-primary/20 text-primary border-primary/30 shadow-sm shadow-primary/10')
+                          : 'bg-surface hover:bg-surface-container border-outline-variant text-on-surface-variant hover:text-on-surface'
+                      }`}
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Filtering Control Bar */}
+              <div className="flex flex-col sm:flex-row items-center gap-4 bg-surface p-4 rounded-lg border border-outline-variant/60 shrink-0">
+                {/* Search Input */}
+                <div className="w-full sm:flex-1 relative">
+                  <span className="material-symbols-outlined text-on-surface-variant text-lg absolute left-3 top-2.5">search</span>
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder={`Search ${arena === 'dsa' ? 'DSA' : 'CP'} problems...`}
+                    className="w-full bg-background border border-outline-variant pl-10 pr-4 py-2.5 rounded text-xs text-on-surface focus:outline-none glow-indigo font-mono"
+                  />
+                </div>
+
+                {/* Difficulty Chips Filters */}
+                <div className="flex gap-2 self-start sm:self-auto select-none">
+                  {['All', 'Easy', 'Medium', 'Hard'].map((diff) => (
+                    <button
+                      key={diff}
+                      onClick={() => setSelectedDifficulty(diff)}
+                      className={`px-4 py-2 text-[10px] font-extrabold uppercase tracking-widest border rounded font-sans premium-transition ${
+                        selectedDifficulty === diff
+                          ? (arena === 'dsa' 
+                              ? 'bg-emerald-500 text-white border-emerald-500 shadow-md shadow-emerald-500/10'
+                              : 'bg-primary text-white border-primary shadow-md shadow-primary/10')
+                          : 'bg-background hover:bg-surface-container border-outline text-on-surface-variant hover:text-on-surface'
+                      }`}
+                    >
+                      {diff}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Problems List */}
+              <div className="space-y-4">
+                {loading ? (
+                  <LoadingScreen
+                    variant="inline"
+                    message="Loading Problems Archive"
+                    subtitle="Fetching problem list from database..."
+                  />
+                ) : filteredProblems.length > 0 ? (
+                  filteredProblems.map((problem) => (
+                    <ProblemCard key={problem.id} problem={problem} />
+                  ))
+                ) : (
+                  <div className="glass-panel text-center py-16 px-6 border border-outline-variant/60 rounded-2xl flex flex-col items-center justify-center gap-4 animate-fade-in max-w-md mx-auto my-4 shadow-md">
+                    <div className="w-12 h-12 bg-on-surface-variant/5 border border-outline-variant/30 rounded-full flex items-center justify-center text-on-surface-variant/60">
+                      <span className="material-symbols-outlined text-2xl">sentiment_dissatisfied</span>
+                    </div>
+                    <div className="space-y-1">
+                      <h3 className="text-sm font-bold text-on-surface uppercase tracking-wider">Sorry, no problems found</h3>
+                      <p className="text-xs text-on-surface-variant leading-relaxed">
+                        We couldn't find any questions matching your selected criteria. Try adjusting your filters or search query!
+                      </p>
+                    </div>
+                    <div className="text-[10px] font-semibold text-primary font-mono select-none">
+                      Have a great day!
+                    </div>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
 
         </main>
       </div>

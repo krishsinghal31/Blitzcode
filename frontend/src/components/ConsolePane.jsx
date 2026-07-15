@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
+import Icon from './Icon';
 
 const ConsolePane = ({ 
   runResult, 
   submissionResult, 
   customInput, 
-  onCustomInputChange, 
+  onCustomInputChange,
+  onRunCustom,
   isRunning, 
-  isSubmitting 
+  isSubmitting,
+  exampleCount = 0
 }) => {
   const [activeTab, setActiveTab] = useState('console'); // 'console' | 'submission'
   const [isExpanded, setIsExpanded] = useState(true);
@@ -26,7 +29,7 @@ const ConsolePane = ({
                 : 'border-transparent text-on-surface-variant hover:text-on-surface'
             }`}
           >
-            <span className="material-symbols-outlined text-sm">terminal</span>
+            <Icon name="terminal" className="w-4 h-4" />
             CONSOLE & TEST RUNS
           </button>
           
@@ -38,7 +41,7 @@ const ConsolePane = ({
                 : 'border-transparent text-on-surface-variant hover:text-on-surface'
             }`}
           >
-            <span className="material-symbols-outlined text-sm">rocket_launch</span>
+            <Icon name="rocket_launch" className="w-4 h-4" />
             SUBMISSION REPORT
           </button>
         </div>
@@ -47,9 +50,7 @@ const ConsolePane = ({
           onClick={() => setIsExpanded(prev => !prev)}
           className="p-1.5 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high rounded premium-transition"
         >
-          <span className="material-symbols-outlined text-lg leading-none">
-            {isExpanded ? 'keyboard_arrow_down' : 'keyboard_arrow_up'}
-          </span>
+          <Icon name={isExpanded ? 'keyboard_arrow_down' : 'keyboard_arrow_up'} className="w-5 h-5" />
         </button>
       </div>
 
@@ -62,9 +63,22 @@ const ConsolePane = ({
             <div className="space-y-4 h-full flex flex-col md:flex-row gap-6">
               {/* Left Column: Custom Stdin Input */}
               <div className="flex-1 flex flex-col gap-2">
-                <label className="text-[10px] font-bold text-on-surface font-sans uppercase tracking-wider">
-                  Test Case Input (stdin)
-                </label>
+                <div className="flex items-center justify-between">
+                  <label className="text-[10px] font-bold text-on-surface font-sans uppercase tracking-wider">
+                    Custom Input (optional)
+                  </label>
+                  {onRunCustom && (
+                    <button
+                      type="button"
+                      onClick={onRunCustom}
+                      disabled={isRunning || isSubmitting || !customInput.trim()}
+                      className="px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-wider border border-secondary/50 text-secondary hover:bg-secondary/10 rounded premium-transition disabled:opacity-40 flex items-center gap-1"
+                    >
+                      <Icon name="play_arrow" className="w-3 h-3" />
+                      Run Custom
+                    </button>
+                  )}
+                </div>
                 <textarea
                   value={customInput}
                   onChange={(e) => onCustomInputChange(e.target.value)}
@@ -81,8 +95,8 @@ const ConsolePane = ({
                 <div className="flex-1 bg-background border border-outline-variant rounded p-3 overflow-y-auto min-h-[100px]">
                   {isRunning ? (
                     <div className="flex items-center gap-2 text-secondary h-full justify-center">
-                      <span className="material-symbols-outlined spinner-animate text-lg">sync</span>
-                      <span>COMPILING AND RUNNING ON SANDBOX...</span>
+                      <Icon name="sync" className="spinner-animate w-4 h-4" />
+                      <span>RUNNING AGAINST {exampleCount || 'PROBLEM'} EXAMPLES...</span>
                     </div>
                   ) : runResult ? (
                     <div className="space-y-2">
@@ -93,6 +107,10 @@ const ConsolePane = ({
                           ● {runResult.status}
                         </span>
                         <span className="text-[10px]">
+                          {runResult.total_test_cases
+                            ? `${runResult.passed_test_cases}/${runResult.total_test_cases} examples`
+                            : ''}
+                          {' · '}
                           Time: {runResult.time.toFixed(0)}ms | Memory: {runResult.memory}KB
                         </span>
                       </div>
@@ -138,8 +156,8 @@ const ConsolePane = ({
                       )}
                     </div>
                   ) : (
-                    <div className="text-on-surface-variant/50 italic h-full flex items-center justify-center">
-                      No code run results. Click "Run Code" above.
+                    <div className="text-on-surface-variant/50 italic h-full flex items-center justify-center text-center px-4">
+                      Click "Run Code" to test against {exampleCount || 'problem'} example{exampleCount !== 1 ? 's' : ''}. Hidden test cases generate in the background.
                     </div>
                   )}
                 </div>
@@ -152,7 +170,7 @@ const ConsolePane = ({
             <div className="h-full flex flex-col justify-between">
               {isSubmitting ? (
                 <div className="flex-1 flex items-center gap-2 text-primary h-full justify-center">
-                  <span className="material-symbols-outlined spinner-animate text-lg">sync</span>
+                  <Icon name="sync" className="spinner-animate w-4 h-4" />
                   <span>EVALUATING SOLUTION AGAINST 100 TEST CASES...</span>
                 </div>
               ) : submissionResult ? (
@@ -164,9 +182,10 @@ const ConsolePane = ({
                       : 'bg-rose-950/20 text-rose-400 border-rose-900/40'
                   }`}>
                     <div className="flex items-center gap-3">
-                      <span className="material-symbols-outlined text-2xl font-bold">
-                        {submissionResult.status === 'Accepted' ? 'check_circle' : 'cancel'}
-                      </span>
+                      <Icon 
+                        name={submissionResult.status === 'Accepted' ? 'check_circle' : 'cancel'} 
+                        className={`w-6 h-6 shrink-0 ${submissionResult.status === 'Accepted' ? 'text-emerald-400' : 'text-rose-400'}`} 
+                      />
                       <div>
                         <div className="text-sm font-extrabold uppercase tracking-wide">
                           Submission Outcome: {submissionResult.status}
@@ -221,7 +240,7 @@ const ConsolePane = ({
 
                   {submissionResult.status === 'Accepted' && (
                     <div className="text-emerald-400/90 text-center py-2 flex items-center justify-center gap-2">
-                      <span className="material-symbols-outlined text-lg">workspace_premium</span>
+                      <Icon name="workspace_premium" className="w-5 h-5 text-emerald-400" />
                       <span>Superb! Your solution compiled and executed flawlessly across all 100 test cases.</span>
                     </div>
                   )}

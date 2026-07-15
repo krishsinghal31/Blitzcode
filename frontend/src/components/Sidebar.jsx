@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import Icon from './Icon';
 
 const Sidebar = () => {
   const location = useLocation();
@@ -19,7 +20,7 @@ const Sidebar = () => {
           }`}
           title="Home"
         >
-          <span className="material-symbols-outlined text-2xl">home</span>
+          <Icon name="home" className="w-6 h-6" />
         </Link>
 
         {/* Practice Library */}
@@ -32,7 +33,7 @@ const Sidebar = () => {
           }`}
           title="Problems"
         >
-          <span className="material-symbols-outlined text-2xl">code</span>
+          <Icon name="code" className="w-6 h-6" />
         </Link>
 
         {/* User Dashboard */}
@@ -44,17 +45,18 @@ const Sidebar = () => {
             }`}
             title="Dashboard"
           >
-            <span className="material-symbols-outlined text-2xl">leaderboard</span>
+            <Icon name="leaderboard" className="w-6 h-6" />
           </Link>
         )}
       </div>
 
       <div className="flex flex-col items-center gap-4 text-on-surface-variant/40">
-        <span className="material-symbols-outlined text-xl select-none">settings</span>
-        <span className="material-symbols-outlined text-xl select-none">help_outline</span>
+        <Icon name="settings" className="w-5 h-5 select-none" />
+        <Icon name="help_outline" className="w-5 h-5 select-none" />
       </div>
     </aside>
   );
 };
 
 export default Sidebar;
+

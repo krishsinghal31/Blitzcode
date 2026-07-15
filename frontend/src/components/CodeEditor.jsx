@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import Editor, { loader } from '@monaco-editor/react';
+import Icon from './Icon';
+import LoadingScreen from './LoadingScreen';
 
 // Configure Monaco Editor loader to use cdnjs for maximum speed and global reliability
 loader.config({
@@ -139,7 +141,7 @@ const CodeEditor = ({ code, language, onChange, onLanguageChange, onReset, isDsa
             className="p-2 text-on-surface-variant hover:text-hard hover:bg-hard/5 rounded hover:border hover:border-hard/20 premium-transition"
             title="Reset code template"
           >
-            <span className="material-symbols-outlined text-lg leading-none">refresh</span>
+            <Icon name="refresh" className="w-4 h-4" />
           </button>
         </div>
 
@@ -190,10 +192,7 @@ const CodeEditor = ({ code, language, onChange, onLanguageChange, onReset, isDsa
             padding: { top: 12, bottom: 12 }
           }}
           loading={
-            <div className="absolute inset-0 flex flex-col items-center justify-center bg-surface text-on-surface">
-              <span className="material-symbols-outlined spinner-animate text-primary text-3xl mb-3">sync</span>
-              <p className="font-mono text-xs tracking-widest text-on-surface-variant">LOADING WORKSPACE...</p>
-            </div>
+            <LoadingScreen variant="inline" message="Loading Editor" className="absolute inset-0 bg-surface" />
           }
         />
       </div>

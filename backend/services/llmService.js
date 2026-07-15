@@ -320,26 +320,11 @@ Generate driver code for each language that:
 CRITICAL RULES for the driver code:
 - DO NOT include the user's class definition (like 'class Solution' or the function stub itself) in the driver code. Assume the class/function is already defined above your code.
 - Ensure that the driver code has proper imports (like 'import sys' in python, '#include <iostream>' in cpp, etc.).
-- For C++, write a robust helper to parse bracketed arrays/vectors, for example:
-  \`\`\`cpp
-  vector<int> parseVector(istream& in) {
-      vector<int> res;
-      char ch;
-      while (in >> ch && ch != '[');
-      if (in.peek() == ']') { in >> ch; return res; }
-      int val;
-      while (in >> val) {
-          res.push_back(val);
-          in >> ch;
-          if (ch == ']') break;
-      }
-      return res;
-  }
-  \`\`\`
-  Or write corresponding helpers if inputs are 2D arrays, strings, etc.
-- For Python, use robust parsing (like \`json.loads\` or string parsing) to parse the inputs from \`sys.stdin.read()\`.
-- For Java, the class containing the main method MUST be named 'Main' (public class Main { public static void main(...) }). Assume the user's 'Solution' class is defined outside of the Main class. Read and parse bracketed/JSON-like inputs robustly.
-- For Javascript, read standard input completely and parse the bracketed/JSON-like inputs robustly (e.g. using JSON.parse or regex).
+- For C++, write a robust helper to parse bracketed arrays/vectors. If inputs are strings, strip the outer double quotes (e.g. '"babad"' becomes 'babad') before passing them to the user's method.
+- For Python, use robust parsing (like 'json.loads' or string parsing) to parse inputs from 'sys.stdin.read()'. If the input is a string, make sure it is unescaped/stripped of outer quotes.
+- For Java, the class containing the main method MUST be named 'Main'. Read and parse bracketed/JSON-like inputs or string inputs robustly (stripping outer quotes for string types).
+- For Javascript, read standard input completely and parse bracketed/JSON-like or string inputs robustly (stripping outer quotes for string types).
+- CRITICAL OUTPUT RULE: If the user's function returns a string, your generated driver code MUST print the returned string wrapped in double quotes (e.g. if the result is 'bab', the driver must output '"bab"') to match the LeetCode expected string format exactly.
 - Keep the driver code extremely robust, fast, and correct.
 
 Return the response as a valid JSON object matching this structure EXACTLY:

@@ -6,7 +6,7 @@ require('dotenv').config();
 const jwtSecret = process.env.JWT_SECRET;
 
 const register = async (req, res) => {
-  const { username, email, password } = req.body;
+  const { username, email, password, adminKey } = req.body;
   try {
     console.log(`[AUTH] Register request received for user: "${username}", Email: "${email}"`);
 
@@ -27,26 +27,30 @@ const register = async (req, res) => {
       return res.status(400).json({ error: 'Username or email already exists.' });
     }
 
-    // 3. Hash password
+    // 3. Determine role based on adminKey
+    const adminSecret = process.env.ADMIN_SECRET_KEY || 'admin123';
+    const role = (adminKey && adminKey === adminSecret) ? 'admin' : 'user';
+
+    // 4. Hash password
     const salt = await bcrypt.genSalt(10);
     const passwordHash = await bcrypt.hash(password, salt);
 
-    // 4. Save user to database
+    // 5. Save user to database
     const newUser = await db.query(
-      'INSERT INTO users (username, email, password_hash) VALUES ($1, $2, $3) RETURNING id, username, email, created_at',
-      [username.trim(), email.trim().toLowerCase(), passwordHash]
+      'INSERT INTO users (username, email, password_hash, role) VALUES ($1, $2, $3, $4) RETURNING id, username, email, role, created_at',
+      [username.trim(), email.trim().toLowerCase(), passwordHash, role]
     );
 
     const user = newUser.rows[0];
     
-    // 5. Generate token
+    // 6. Generate token
     const token = jwt.sign(
-      { id: user.id, username: user.username },
+      { id: user.id, username: user.username, role: user.role },
       jwtSecret,
       { expiresIn: '7d' } // Token valid for 7 days
     );
 
-    console.log(`[AUTH] Registration successful! User ID: ${user.id}`);
+    console.log(`[AUTH] Registration successful! User ID: ${user.id}, Role: ${user.role}`);
 
     return res.status(201).json({
       token,
@@ -54,6 +58,7 @@ const register = async (req, res) => {
         id: user.id,
         username: user.username,
         email: user.email,
+        role: user.role,
         created_at: user.created_at
       }
     });
@@ -99,12 +104,12 @@ const login = async (req, res) => {
 
     // 4. Generate token
     const token = jwt.sign(
-      { id: user.id, username: user.username },
+      { id: user.id, username: user.username, role: user.role },
       jwtSecret,
       { expiresIn: '7d' }
     );
 
-    console.log(`[AUTH] Login successful! User ID: ${user.id}, Username: "${user.username}"`);
+    console.log(`[AUTH] Login successful! User ID: ${user.id}, Username: "${user.username}", Role: "${user.role}"`);
 
     return res.status(200).json({
       token,
@@ -112,6 +117,7 @@ const login = async (req, res) => {
         id: user.id,
         username: user.username,
         email: user.email,
+        role: user.role,
         created_at: user.created_at
       }
     });
@@ -129,7 +135,7 @@ const getMe = async (req, res) => {
     console.log(`[AUTH] Authenticating session user ID: ${req.user.id}`);
 
     const userRes = await db.query(
-      'SELECT id, username, email, created_at FROM users WHERE id = $1',
+      'SELECT id, username, email, role, created_at FROM users WHERE id = $1',
       [req.user.id]
     );
 
@@ -148,8 +154,56 @@ const getMe = async (req, res) => {
   }
 };
 
+const makeAdmin = async (req, res) => {
+  const { email } = req.body;
+  try {
+    const normalizedEmail = email?.trim().toLowerCase();
+    console.log(`[SUPERADMIN] Make admin request received. Target email: "${normalizedEmail}"`);
+
+    if (!normalizedEmail) {
+      return res.status(400).json({ error: 'Please enter a user email address.' });
+    }
+
+    const userRes = await db.query(
+      'SELECT id, username, role FROM users WHERE email = $1',
+      [normalizedEmail]
+    );
+
+    if (userRes.rows.length === 0) {
+      console.warn(`[SUPERADMIN WARN] User not found during promotion attempt: email="${normalizedEmail}"`);
+      return res.status(404).json({ error: 'No user found with this email. They must sign up first.' });
+    }
+
+    const targetUser = userRes.rows[0];
+
+    if (targetUser.role === 'superadmin') {
+      return res.status(400).json({ error: 'Superadmin accounts cannot be changed via this action.' });
+    }
+
+    if (targetUser.role === 'admin') {
+      return res.status(400).json({ error: 'This user is already an administrator.' });
+    }
+
+    await db.query(
+      "UPDATE users SET role = 'admin' WHERE id = $1",
+      [targetUser.id]
+    );
+
+    console.log(`[SUPERADMIN] User ID ${targetUser.id} ("${targetUser.username}") successfully promoted to admin!`);
+    return res.status(200).json({
+      message: `${targetUser.username} (${normalizedEmail}) is now an Administrator.`,
+      user: { id: targetUser.id, username: targetUser.username, email: normalizedEmail, role: 'admin' }
+    });
+  } catch (error) {
+    console.error('[SUPERADMIN ERROR] Promoting user to admin failed in controller:', error);
+    return res.status(500).json({ error: 'Failed to promote user to admin.' });
+  }
+};
+
 module.exports = {
   register,
   login,
-  getMe
+  getMe,
+  makeAdmin
 };
+
