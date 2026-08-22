@@ -92,10 +92,8 @@ async function fixCustomJudge() {
       updatedCount++;
     }
 
-    // Flush Redis Cache
     await delCache('problems_list');
     
-    // Also invalidate problem details caches
     const keysRes = await client.query('SELECT id FROM problems');
     for (const row of keysRes.rows) {
       await delCache(`problem_detail:${row.id}`);

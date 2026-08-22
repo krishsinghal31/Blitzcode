@@ -6,11 +6,7 @@ const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
 const apiKey = process.env.CLOUDINARY_API_KEY;
 const apiSecret = process.env.CLOUDINARY_API_SECRET;
 
-if (
-  !cloudName || cloudName.includes('REPLACE') ||
-  !apiKey || apiKey.includes('REPLACE') ||
-  !apiSecret || apiSecret.includes('REPLACE')
-) {
+if (!cloudName || !apiKey || !apiSecret ) {
   console.warn('[WARN] Cloudinary credentials are not set or contain placeholders. File uploads will fail.');
 }
 
@@ -30,8 +26,6 @@ cloudinary.config({
  */
 const uploadSubmissionCode = async (codeContent, problemId, submissionNo, language) => {
   try {
-    console.log(`[CLOUDINARY] Initiating raw code compression for Problem #${problemId}, Submission #${submissionNo}...`);
-
     // 1. Determine file extension based on language
     let ext = 'txt';
     const lang = language.toLowerCase();
@@ -51,8 +45,6 @@ const uploadSubmissionCode = async (codeContent, problemId, submissionNo, langua
     // 4. Construct unique public identifier
     const publicId = `submissions/problem${problemId}_sub${submissionNo}.${ext}.gz`;
 
-    console.log(`[CLOUDINARY] Uploading compressed raw resource: ${publicId}`);
-
     // 5. Upload to Cloudinary as a raw resource
     const result = await cloudinary.uploader.upload(dataUri, {
       resource_type: 'raw',
@@ -60,7 +52,6 @@ const uploadSubmissionCode = async (codeContent, problemId, submissionNo, langua
       overwrite: true
     });
 
-    console.log(`[CLOUDINARY] Upload complete. Secure URL: ${result.secure_url}`);
     return result.secure_url;
   } catch (error) {
     console.error('[CLOUDINARY ERROR] Failed to compress and upload user submission raw file:');
@@ -80,8 +71,6 @@ const uploadSubmissionCode = async (codeContent, problemId, submissionNo, langua
 const downloadAndDecompressCode = async (url) => {
   const axios = require('axios');
   try {
-    console.log(`[CLOUDINARY] Initiating authenticated decompression for URL: ${url}`);
-
     // Parse the public_id from the Cloudinary URL structure
     const urlMatch = url.match(/\/raw\/upload\/v\d+\/(.+)$/);
     if (!urlMatch) {

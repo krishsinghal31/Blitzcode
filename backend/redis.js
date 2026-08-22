@@ -59,7 +59,7 @@ const getCache = async (key) => {
   }
 };
 
-const setCache = async (key, value, expirySeconds = 3600) => {
+const setCache = async (key, value, expirySeconds = 86400) => {
   if (!isConnected) return false;
   try {
     await client.set(key, JSON.stringify(value), {

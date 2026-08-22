@@ -2,19 +2,15 @@ const db = require('../db');
 const { getCache, setCache, delCache } = require('../redis');
 const { ensureTestCasesExist } = require('../services/testcaseService');
 
-// Fetch all problems (cached via Redis)
 const getProblems = async (req, res) => {
   try {
-    console.log('[PROBLEMS] Fetching problems list...');
-    
-    // 1. Try to fetch from Redis Cache
+    // Try to fetch from Redis Cache
     const cachedProblems = await getCache('problems_list');
     if (cachedProblems) {
-      console.log('[PROBLEMS] Serving problems list from Redis cache.');
       return res.status(200).json(cachedProblems);
     }
 
-    // 2. Cache miss - Fetch from PG Database
+    // Cache miss - Fetch from PG Database
     const queryStr = `
       SELECT id, title, difficulty, tags, time_limit, memory_limit, code_snippets, created_at,
       (SELECT COUNT(DISTINCT user_id) FROM submissions WHERE problem_id = problems.id AND status = 'Accepted') as solved_count,
@@ -37,10 +33,8 @@ const getProblems = async (req, res) => {
       };
     });
 
-    console.log(`[PROBLEMS] Fetched ${problems.length} problems from database. Saving to Redis...`);
-
-    // 3. Save to Redis Cache (expires in 10 minutes)
-    await setCache('problems_list', problems, 600);
+    // to Redis Cache (expires in 24 hours)
+    await setCache('problems_list', problems, 86400);
 
     return res.status(200).json(problems);
   } catch (error) {
@@ -52,32 +46,27 @@ const getProblems = async (req, res) => {
   }
 };
 
-// Fetch single problem by ID (description and sample test cases only)
 const getProblemById = async (req, res) => {
   const { id } = req.params;
   try {
-    console.log(`[PROBLEMS] Fetching details for Problem ID: ${id}...`);
-
-    // 1. Try to fetch from Redis Cache
+    // Try to fetch from Redis Cache
     const cacheKey = `problem_detail:${id}`;
     const cachedProblem = await getCache(cacheKey);
     if (cachedProblem) {
-      console.log(`[PROBLEMS] Serving Problem ID: ${id} from Redis cache.`);
       const { scheduleBackgroundTestCaseGeneration } = require('../services/exampleRunService');
       scheduleBackgroundTestCaseGeneration(parseInt(id, 10));
       return res.status(200).json(cachedProblem);
     }
 
-    // 2. Fetch problem details from PG
+    //Fetch problem details from PG
     const problemRes = await db.query('SELECT * FROM problems WHERE id = $1', [id]);
     if (problemRes.rows.length === 0) {
-      console.warn(`[PROBLEMS WARN] Problem ID: ${id} not found in database.`);
       return res.status(404).json({ error: 'Problem not found.' });
     }
 
     const problem = problemRes.rows[0];
 
-    // 3. Fetch only sample test cases for UI rendering
+    // Fetch only sample test cases for UI rendering
     const samplesRes = await db.query(
       'SELECT input, expected_output FROM test_cases WHERE problem_id = $1 AND is_sample = TRUE ORDER BY id ASC',
       [id]
@@ -99,14 +88,13 @@ const getProblemById = async (req, res) => {
       code_snippets: problem.code_snippets || {}
     };
 
-    console.log(`[PROBLEMS] Fetched Problem ID: ${id} from DB. Caching to Redis...`);
 
     // Warm up hidden test cases + example samples in background (non-blocking)
     const { scheduleBackgroundTestCaseGeneration } = require('../services/exampleRunService');
     scheduleBackgroundTestCaseGeneration(parseInt(id, 10));
 
-    // 4. Save to Redis Cache (expires in 1 hour)
-    await setCache(cacheKey, problemDetails, 3600);
+    // 4. Save to Redis Cache (expires in 24 hours)
+    await setCache(cacheKey, problemDetails, 86400);
 
     return res.status(200).json(problemDetails);
   } catch (error) {
@@ -118,7 +106,6 @@ const getProblemById = async (req, res) => {
   }
 };
 
-// Create a new problem (LLM Automated 100 Edge Cases)
 const createProblem = async (req, res) => {
   const {
     title,
@@ -129,15 +116,13 @@ const createProblem = async (req, res) => {
     time_limit,
     memory_limit,
     tags,
-    samples // Array of { input, expected_output }
+    samples
   } = req.body;
 
   const client = await db.pool.connect();
   try {
-    console.log(`[PROBLEMS] Creating new problem: "${title}" (${difficulty})...`);
 
     if (!title || !description || !difficulty || !actual_solution || !actual_solution_language) {
-      console.warn('[PROBLEMS WARN] Creation failed: Missing required fields.');
       return res.status(400).json({ error: 'Please fill in all mandatory fields.' });
     }
 

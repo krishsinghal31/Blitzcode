@@ -76,9 +76,6 @@ const prepareRunTestCases = async (problemId, problem) => {
   return resolveRunTestCases(problemId, rawCases, problem);
 };
 
-/**
- * Background: sync parsed examples into sample test_cases using reference solution for accurate outputs.
- */
 const syncExamplesToSampleTestCases = async (problemId) => {
   if (activeSyncs.has(problemId)) {
     return activeSyncs.get(problemId);
@@ -126,9 +123,6 @@ const syncExamplesToSampleTestCases = async (problemId) => {
   return syncPromise;
 };
 
-/**
- * Fire-and-forget: sync examples + generate hidden test cases via Groq without blocking.
- */
 const scheduleBackgroundTestCaseGeneration = (problemId) => {
   const { ensureTestCasesExist } = require('./testcaseService');
 

@@ -1,10 +1,13 @@
-const axios = require('axios');
+const { GoogleGenerativeAI } = require('@google/generative-ai');
 require('dotenv').config();
 
-const apiKey = process.env.GROQ_API_KEY;
+const apiKey = process.env.GEMINI_API_KEY;
+let genAI = null;
 
-if (!apiKey || apiKey.includes('REPLACE_WITH_YOUR_GROQ_API_KEY')) {
-  console.warn('[WARN] GROQ_API_KEY is not configured. Automated test case generation will use static fallbacks or fail.');
+if (!apiKey || apiKey.includes('REPLACE_WITH_YOUR_GEMINI_API_KEY')) {
+  console.warn('[WARN] GEMINI_API_KEY is not configured. Automated test case generation will use static fallbacks or fail.');
+} else {
+  genAI = new GoogleGenerativeAI(apiKey);
 }
 
 /**
@@ -25,60 +28,42 @@ const cleanHtml = (html) => {
 };
 
 /**
- * Helper to call Groq API with robust retry and error handling.
+ * Helper to call Gemini API with robust retry and error handling.
  */
-const callGroqAPI = async (prompt, isJson = true) => {
-  if (!apiKey || apiKey.includes('REPLACE_WITH_YOUR_GROQ_API_KEY')) {
-    throw new Error('GROQ_API_KEY is not configured or contains placeholder.');
-  }
-
-  const messages = [];
-  if (isJson) {
-    messages.push({
-      role: 'system',
-      content: 'You must respond with only a valid JSON object. Do not include any conversational text, markdown formatting, or code block wrappers (like ```json). Just output raw valid JSON.'
-    });
-  }
-  messages.push({
-    role: 'user',
-    content: prompt
-  });
-
-  const payload = {
-    model: 'llama-3.3-70b-versatile',
-    messages,
-    temperature: 0.2
-  };
-
-  if (isJson) {
-    payload.response_format = { type: 'json_object' };
+const callGeminiAPI = async (prompt, isJson = true) => {
+  if (!genAI) {
+    throw new Error('GEMINI_API_KEY is not configured or contains placeholder.');
   }
 
   try {
-    const response = await axios.post(
-      'https://api.groq.com/openai/v1/chat/completions',
-      payload,
-      {
-        headers: {
-          'Authorization': `Bearer ${apiKey}`,
-          'Content-Type': 'application/json'
-        },
-        timeout: 20000 // 20s timeout
-      }
-    );
+    const config = {
+      model: 'gemini-3.5-flash',
+    };
 
-    if (!response.data || !response.data.choices || response.data.choices.length === 0) {
-      throw new Error('Empty response from Groq API.');
-    }
-
-    return response.data.choices[0].message.content.trim();
-  } catch (error) {
-    if (error.response) {
-      console.error('[GROQ API ERROR] Response data:', JSON.stringify(error.response.data, null, 2));
-      console.error('[GROQ API ERROR] Status code:', error.response.status);
+    if (isJson) {
+      config.generationConfig = {
+        responseMimeType: 'application/json',
+        temperature: 0.2,
+      };
+      config.systemInstruction = 'You must respond with only a valid JSON object. Do not include any conversational text, markdown formatting, or code block wrappers (like ```json). Just output raw valid JSON.';
     } else {
-      console.error('[GROQ API ERROR] Request message:', error.message);
+      config.generationConfig = {
+        temperature: 0.2,
+      };
     }
+
+    const model = genAI.getGenerativeModel(config);
+    const result = await model.generateContent(prompt);
+    const response = await result.response;
+    const text = response.text();
+
+    if (!text) {
+      throw new Error('Empty response from Gemini API.');
+    }
+
+    return text.trim();
+  } catch (error) {
+    console.error('[GEMINI API ERROR] Request message:', error.message);
     throw error;
   }
 };
@@ -141,18 +126,18 @@ Return ONLY this JSON format:
   const MAX_RETRIES = 3;
   for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
     try {
-      console.log(`[LLM SERVICE] Querying Groq (Attempt ${attempt}/${MAX_RETRIES}, Batch ${batchIndex + 1}) for ${count} edge-case test inputs...`);
-      const rawText = await callGroqAPI(prompt, true);
+      console.log(`[LLM SERVICE] Querying Gemini (Attempt ${attempt}/${MAX_RETRIES}, Batch ${batchIndex + 1}) for ${count} edge-case test inputs...`);
+      const rawText = await callGeminiAPI(prompt, true);
       const details = JSON.parse(rawText);
       const testCases = details.test_cases || details;
 
       if (!Array.isArray(testCases)) {
-        throw new Error('Groq output parsed but test_cases is not a JSON array.');
+        throw new Error('Gemini output parsed but test_cases is not a JSON array.');
       }
 
       return testCases;
     } catch (error) {
-      console.warn(`[LLM SERVICE WARN] Groq input generation batch ${batchIndex + 1} attempt ${attempt} failed: ${error.message}`);
+      console.warn(`[LLM SERVICE WARN] Gemini input generation batch ${batchIndex + 1} attempt ${attempt} failed: ${error.message}`);
       if (attempt === MAX_RETRIES) throw error;
       await new Promise((resolve) => setTimeout(resolve, attempt * 1000));
     }
@@ -264,18 +249,18 @@ Return the response as a valid JSON object matching this structure EXACTLY:
 
   for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
     try {
-      console.log(`[LLM SERVICE] Querying Groq (Attempt ${attempt}/${MAX_RETRIES}) for reference solution & samples: "${problemTitle}"...`);
-      const rawText = await callGroqAPI(prompt, true);
+      console.log(`[LLM SERVICE] Querying Gemini (Attempt ${attempt}/${MAX_RETRIES}) for reference solution & samples: "${problemTitle}"...`);
+      const rawText = await callGeminiAPI(prompt, true);
       const details = JSON.parse(rawText);
 
       if (!details.actual_solution || !Array.isArray(details.samples)) {
-        throw new Error('Groq output parsed but is missing required JSON fields.');
+        throw new Error('Gemini output parsed but is missing required JSON fields.');
       }
 
-      console.log(`[LLM SERVICE] Successfully generated CP solution and ${details.samples.length} sample cases via Groq.`);
+      console.log(`[LLM SERVICE] Successfully generated CP solution and ${details.samples.length} sample cases via Gemini.`);
       return details;
     } catch (error) {
-      console.warn(`[LLM SERVICE WARN] Groq solution generation attempt ${attempt} failed: ${error.message}`);
+      console.warn(`[LLM SERVICE WARN] Gemini solution generation attempt ${attempt} failed: ${error.message}`);
       if (attempt === MAX_RETRIES) {
         throw error;
       }
@@ -320,10 +305,10 @@ Generate driver code for each language that:
 CRITICAL RULES for the driver code:
 - DO NOT include the user's class definition (like 'class Solution' or the function stub itself) in the driver code. Assume the class/function is already defined above your code.
 - Ensure that the driver code has proper imports (like 'import sys' in python, '#include <iostream>' in cpp, etc.).
-- For C++, write a robust helper to parse bracketed arrays/vectors. If inputs are strings, strip the outer double quotes (e.g. '"babad"' becomes 'babad') before passing them to the user's method.
-- For Python, use robust parsing (like 'json.loads' or string parsing) to parse inputs from 'sys.stdin.read()'. If the input is a string, make sure it is unescaped/stripped of outer quotes.
-- For Java, the class containing the main method MUST be named 'Main'. Read and parse bracketed/JSON-like inputs or string inputs robustly (stripping outer quotes for string types).
-- For Javascript, read standard input completely and parse bracketed/JSON-like or string inputs robustly (stripping outer quotes for string types).
+- For C++, write a robust helper to parse bracketed arrays/vectors. If inputs are strings, they may be double-quoted (e.g. '"babad"') or unquoted (e.g. 'babad'). Your helper MUST parse both quoted and unquoted strings correctly (reading until closing quote if quoted, or until whitespace/comma if unquoted).
+- For Python, use robust parsing to parse inputs. If inputs are strings, your parser must handle both quoted strings (e.g., using `json.loads` or custom logic) and unquoted string inputs (extracting up to whitespace/comma) gracefully.
+- For Java, the class containing the main method MUST be named 'Main'. Read and parse inputs robustly, handling both quoted and unquoted formats for strings and bracketed formats for arrays/vectors.
+- For Javascript, read standard input completely and parse inputs robustly, handling both quoted and unquoted formats for strings and bracketed formats for arrays/vectors.
 - CRITICAL OUTPUT RULE: If the user's function returns a string, your generated driver code MUST print the returned string wrapped in double quotes (e.g. if the result is 'bab', the driver must output '"bab"') to match the LeetCode expected string format exactly.
 - Keep the driver code extremely robust, fast, and correct.
 
@@ -337,18 +322,18 @@ Return the response as a valid JSON object matching this structure EXACTLY:
 
   for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
     try {
-      console.log(`[LLM SERVICE] Querying Groq (Attempt ${attempt}/${MAX_RETRIES}) for 4 language driver codes: "${problemTitle}"...`);
-      const rawText = await callGroqAPI(prompt, true);
+      console.log(`[LLM SERVICE] Querying Gemini (Attempt ${attempt}/${MAX_RETRIES}) for 4 language driver codes: "${problemTitle}"...`);
+      const rawText = await callGeminiAPI(prompt, true);
       const drivers = JSON.parse(rawText);
 
       if (!drivers.python || !drivers.cpp || !drivers.java || !drivers.javascript) {
-        throw new Error('Groq output parsed but is missing some language driver fields.');
+        throw new Error('Gemini output parsed but is missing some language driver fields.');
       }
 
-      console.log(`[LLM SERVICE] Successfully generated driver codes for all 4 languages via Groq.`);
+      console.log(`[LLM SERVICE] Successfully generated driver codes for all 4 languages via Gemini.`);
       return drivers;
     } catch (error) {
-      console.warn(`[LLM SERVICE WARN] Groq driver generation attempt ${attempt} failed: ${error.message}`);
+      console.warn(`[LLM SERVICE WARN] Gemini driver generation attempt ${attempt} failed: ${error.message}`);
       if (attempt === MAX_RETRIES) {
         throw error;
       }

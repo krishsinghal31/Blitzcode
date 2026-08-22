@@ -10,23 +10,19 @@ export const AuthProvider = ({ children }) => {
   const [token, setToken] = useState(localStorage.getItem('blitzcode_token'));
   const [loading, setLoading] = useState(true);
 
-  // Sync axios base URL from environmental settings
   const apiURL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
   axios.defaults.baseURL = apiURL;
 
   useEffect(() => {
     const initializeAuth = async () => {
       if (token) {
-        // Set default Authorization header for all Axios requests
         axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
         try {
-          console.log('[AUTH CONTEXT] Initializing user authentication session from cached token...');
           const response = await axios.get('/auth/me');
           setUser(response.data);
         } catch (error) {
           console.error('[AUTH CONTEXT ERROR] Cached token session was invalid or expired:');
           console.error(error.message);
-          // Token is dead - clear it
           logout();
         }
       } else {
@@ -41,7 +37,6 @@ export const AuthProvider = ({ children }) => {
   const registerUser = async (username, email, password, adminKey) => {
     try {
       setLoading(true);
-      console.log(`[AUTH CONTEXT] Registering developer: ${username}...`);
       const response = await axios.post('/auth/register', { username, email, password, adminKey });
       
       const { token: receivedToken, user: receivedUser } = response.data;
@@ -50,7 +45,6 @@ export const AuthProvider = ({ children }) => {
       setUser(receivedUser);
       return { success: true };
     } catch (error) {
-      console.error('[AUTH CONTEXT ERROR] Registration pipeline rejected:');
       console.error(error.response?.data?.error || error.message);
       return { 
         success: false, 
@@ -64,7 +58,6 @@ export const AuthProvider = ({ children }) => {
   const loginUser = async (email, password) => {
     try {
       setLoading(true);
-      console.log(`[AUTH CONTEXT] Logging in developer: ${email}...`);
       const response = await axios.post('/auth/login', { email, password });
       
       const { token: receivedToken, user: receivedUser } = response.data;
@@ -73,7 +66,6 @@ export const AuthProvider = ({ children }) => {
       setUser(receivedUser);
       return { success: true, user: receivedUser };
     } catch (error) {
-      console.error('[AUTH CONTEXT ERROR] Login pipeline rejected:');
       console.error(error.response?.data?.error || error.message);
       return { 
         success: false, 
@@ -85,7 +77,6 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = () => {
-    console.log('[AUTH CONTEXT] Logging out user and clearing local caches.');
     localStorage.removeItem('blitzcode_token');
     setToken(null);
     setUser(null);

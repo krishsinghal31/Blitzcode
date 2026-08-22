@@ -15,9 +15,11 @@ User submissions are compiled and executed in fully isolated environments.
 
 ### 2. Automated 100 Test-Case Synthesis & Edge Ingestion
 BlitzCode completely automates problem seeding and rigorous testcase creation:
-1. **Expert Context Synthesis**: Upon adding a challenge, BlitzCode formats the problem requirements and a verified reference solution.
-2. **LLM Edge-Case Synthesis**: A targeted LLM prompt generates **exactly 100 unique input cases** covering extreme value ranges, boundary sizes, sorting states, negative constraints, and sparse distributions.
-3. **Deterministic Golden Dataset**: To prevent hallucinations, the backend executes the generated inputs against the reference solution inside the sandboxed Piston engine. Correct outputs are paired with their inputs and permanently stored as the golden testcase dataset in PostgreSQL.
+1. **Lazy Generation Trigger**: When a user opens a problem, the backend checks if a complete set of at least 100 test cases is present. If the database has fewer than 100 cases, it automatically schedules a background task to compile the missing set of 100 edge-case inputs.
+2. **Expert Context Synthesis**: Upon adding a challenge, BlitzCode formats the problem requirements and a verified reference solution.
+3. **LLM Edge-Case Synthesis**: A targeted LLM prompt generates **exactly 100 unique input cases** covering extreme value ranges, boundary sizes, sorting states, negative constraints, and sparse distributions.
+4. **Deterministic Golden Dataset**: To prevent hallucinations, the backend executes the generated inputs against the reference solution inside the sandboxed Piston engine. Correct outputs are paired with their inputs and permanently stored as the golden testcase dataset in PostgreSQL.
+
 
 ### 3. High-Ratio Source Archiving (Cloudinary Raw Binaries)
 To ensure optimal storage footprint and compliance:

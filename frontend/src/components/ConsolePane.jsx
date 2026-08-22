@@ -60,7 +60,7 @@ const ConsolePane = ({
           
           {/* TAB 1: CONSOLE / RUN CHECK */}
           {activeTab === 'console' && (
-            <div className="space-y-4 h-full flex flex-col md:flex-row gap-6">
+            <div className="space-y-4 min-h-full flex flex-col md:flex-row gap-6">
               {/* Left Column: Custom Stdin Input */}
               <div className="flex-1 flex flex-col gap-2">
                 <div className="flex items-center justify-between">
@@ -167,7 +167,7 @@ const ConsolePane = ({
 
           {/* TAB 2: OFFICIAL SUBMISSION REPORT */}
           {activeTab === 'submission' && (
-            <div className="h-full flex flex-col justify-between">
+            <div className="min-h-full flex flex-col justify-between">
               {isSubmitting ? (
                 <div className="flex-1 flex items-center gap-2 text-primary h-full justify-center">
                   <Icon name="sync" className="spinner-animate w-4 h-4" />

@@ -8,10 +8,8 @@ const { delCache } = require('../redis');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function runIngestion() {
-  console.log('=========================================================================');
   console.log('[INGESTION PIPELINE] Starting batch DSA problems ingestion & pre-generation...');
   console.log(`[INGESTION PIPELINE] Timestamp: ${new Date().toISOString()}`);
-  console.log('=========================================================================');
 
   const datasetPath = path.join(__dirname, 'problems_dataset.json');
   if (!fs.existsSync(datasetPath)) {
@@ -108,7 +106,6 @@ async function runIngestion() {
         successCount++;
 
         // 7. Pause to maintain strict compliance with Free Tier Rate Limits (max 15 RPM = ~4s per call)
-        // We sleep for 6 seconds here to guarantee we are safe and have buffer.
         if (i < problems.length - 1) {
           const delayMs = 6000;
           console.log(`[RATE LIMIT PROTECTION] Pausing for ${delayMs / 1000}s to maintain rate limit compliance...`);
@@ -120,7 +117,6 @@ async function runIngestion() {
       }
     }
 
-    // 8. Clear Redis list cache to refresh Library with seeded data
     await delCache('problems_list');
     console.log('\n=========================================================================');
     console.log('[INGESTION COMPLETE] Batch ingestion task completed.');
@@ -134,7 +130,6 @@ async function runIngestion() {
     console.error(err);
   } finally {
     client.release();
-    // End the db pool connection gracefully so the script terminates
     db.pool.end();
   }
 }

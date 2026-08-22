@@ -2,7 +2,7 @@ const db = require('../db');
 const { generateTestInputs } = require('./llmService');
 const { executeCode } = require('./pistonService');
 
-const activeGenerations = new Map(); // problemId -> Promise
+const activeGenerations = new Map(); 
 
 const getSmartOfflineFallback = (title) => {
   const cleanTitle = title.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -137,14 +137,14 @@ const ensureTestCasesExist = async (problemId, txClient = null) => {
   try {
     console.log(`[TESTCASE SERVICE] Checking test case allocation status for Problem ID: ${problemId}...`);
 
-    // 1. Check if non-sample test cases already exist for this problem
+    // 1. Check if non-sample test cases already exist for this problem (Must have at least 100 cases)
     const checkRes = await queryExecutor.query(
       'SELECT COUNT(*) FROM test_cases WHERE problem_id = $1 AND is_sample = FALSE',
       [problemId]
     );
     const existingCount = parseInt(checkRes.rows[0].count) || 0;
 
-    if (existingCount > 0) {
+    if (existingCount >= 100) {
       console.log(`[TESTCASE SERVICE] Problem ID ${problemId} already has ${existingCount} compiled test cases. Skipping API generation.`);
       return { success: true, count: existingCount, cached: true };
     }
@@ -179,7 +179,13 @@ const ensureTestCasesExist = async (problemId, txClient = null) => {
 
 const executeGeneration = async (problemId, queryExecutor) => {
   try {
-    console.log(`[TESTCASE SERVICE] No edge-case test cases found for Problem ID: ${problemId}. Running lazily on-demand...`);
+    console.log(`[TESTCASE SERVICE] Insufficient test cases found. Running lazy on-demand generation for Problem ID: ${problemId}...`);
+
+    // Clean out any existing partial/incomplete non-sample test cases first to prevent duplicate accumulation
+    await queryExecutor.query(
+      'DELETE FROM test_cases WHERE problem_id = $1 AND is_sample = FALSE',
+      [problemId]
+    );
 
     // 2. Fetch the problem details required for LLM prompt context
     const problemRes = await queryExecutor.query(
@@ -265,8 +271,8 @@ const executeGeneration = async (problemId, queryExecutor) => {
           );
         }
         console.log(`[TESTCASE SERVICE] Reference solution and ${generatedDetails.samples.length} sample cases created successfully.`);
-      } catch (groqErr) {
-        console.error(`[TESTCASE SERVICE WARN] Groq reference solution generation failed (e.g. 429 quota error). Engaging offline seeder fallback...`);
+      } catch (geminiErr) {
+        console.error(`[TESTCASE SERVICE WARN] Gemini reference solution generation failed (e.g. 429 quota error). Engaging offline seeder fallback...`);
         
         // --- OFFLINE SEEDER FALLBACK ---
         // 1. Fallback CP solution (just a standard boilerplate main that returns 0)
@@ -405,16 +411,16 @@ try {
       }
     }
 
-    // 3. Generate 100 inputs using Groq API service
+    // 3. Generate 100 inputs using Gemini API service
     let generatedInputs = [];
     let useFallbackExecution = false;
     
     try {
       const { generateTestInputs } = require('./llmService');
       generatedInputs = await generateTestInputs(title, description, actual_solution, isDsa);
-      console.log(`[TESTCASE SERVICE] Groq generated ${generatedInputs.length} test inputs. Matching golden outputs via Piston...`);
+      console.log(`[TESTCASE SERVICE] Gemini generated ${generatedInputs.length} test inputs. Matching golden outputs via Piston...`);
     } catch (inputsErr) {
-      console.warn(`[TESTCASE SERVICE WARN] Groq test inputs generation failed (e.g. 429 quota error): ${inputsErr.message}. Engaging offline fallback...`);
+      console.warn(`[TESTCASE SERVICE WARN] Gemini test inputs generation failed (e.g. 429 quota error): ${inputsErr.message}. Engaging offline fallback...`);
       useFallbackExecution = true;
     }
 

@@ -143,13 +143,10 @@ const submitCode = async (req, res) => {
   }
 };
 
-// Fetch user's submission history for a specific problem
 const getSubmissionsByProblem = async (req, res) => {
-  const { id } = req.params; // Problem ID
+  const { id } = req.params; 
   const userId = req.user.id;
   try {
-    console.log(`[SUBMISSIONS] Fetching history for User: ${userId}, Problem ID: ${id}...`);
-
     const result = await db.query(
       `SELECT id, submission_no, language, code_cloudinary_url, status, runtime, memory, created_at 
       FROM submissions 
@@ -168,13 +165,10 @@ const getSubmissionsByProblem = async (req, res) => {
   }
 };
 
-// Fetch global dashboard stats for user (solved problems by difficulty, recent list)
 const getUserStats = async (req, res) => {
   const userId = req.user.id;
   try {
-    console.log(`[SUBMISSIONS] Fetching dashboard metrics for User: ${userId}...`);
-
-    // 1. Try to serve from Redis Cache
+    // Try to serve from Redis Cache
     const cacheKey = `user_stats:${userId}`;
     const cachedStats = await getCache(cacheKey);
     if (cachedStats) {
@@ -182,7 +176,7 @@ const getUserStats = async (req, res) => {
       return res.status(200).json(cachedStats);
     }
 
-    // 2. Fetch solved totals grouped by difficulty and code snippets to split by Arena
+    // Fetch solved totals grouped by difficulty and code snippets to split by Arena
     const difficultyQuery = `
       SELECT p.difficulty, p.code_snippets, COUNT(DISTINCT s.problem_id) as count
       FROM submissions s
@@ -222,7 +216,7 @@ const getUserStats = async (req, res) => {
       target.Total += total;
     });
 
-    // 3. Fetch recent submissions list
+    // Fetch recent submissions list
     const recentQuery = `
       SELECT s.id, s.submission_no, s.language, s.status, s.runtime, s.created_at, p.id as problem_id, p.title as problem_title, p.difficulty, p.code_snippets
       FROM submissions s
@@ -251,8 +245,8 @@ const getUserStats = async (req, res) => {
 
     console.log(`[SUBMISSIONS] Compiled dashboard stats for User: ${userId}. Caching in Redis...`);
 
-    // 4. Save cache (expires in 5 minutes)
-    await setCache(cacheKey, dashboardStats, 300);
+    // Save cache (expires in 24 hours)
+    await setCache(cacheKey, dashboardStats, 86400);
 
     return res.status(200).json(dashboardStats);
   } catch (error) {

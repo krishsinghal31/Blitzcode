@@ -5,11 +5,14 @@ const { ensureTestCasesExist } = require('../services/testcaseService');
 const { delCache } = require('../redis');
 require('dotenv').config();
 
-// Initialize Groq API
-const apiKey = process.env.GROQ_API_KEY;
-if (!apiKey || apiKey.includes('REPLACE_WITH_YOUR_GROQ_API_KEY')) {
-  console.error('[ERROR] GROQ_API_KEY is not configured in your backend .env file.');
+// Initialize Gemini API
+const apiKey = process.env.GEMINI_API_KEY;
+let genAI = null;
+if (!apiKey || apiKey.includes('REPLACE_WITH_YOUR_GEMINI_API_KEY')) {
+  console.error('[ERROR] GEMINI_API_KEY is not configured in your backend .env file.');
   process.exit(1);
+} else {
+  genAI = new GoogleGenerativeAI(apiKey);
 }
 
 // Helper to pause execution
@@ -62,8 +65,8 @@ async function fetchFromCodeforces(limit = 5, category = 'implementation', minRa
           continue;
         }
 
-        // Ask Groq to write description, golden reference solution and 3 sample test cases
-        console.log(`${indexStr} Prompting Groq to draft professional Markdown specifications...`);
+        // Ask Gemini to write description, golden reference solution and 3 sample test cases
+        console.log(`${indexStr} Prompting Gemini to draft professional Markdown specifications...`);
         const geminiDetails = await generateProblemDetails(prob.name, prob.tags.join(', '), prob.rating);
 
         if (!geminiDetails) {
@@ -175,31 +178,18 @@ Return the output as a valid JSON object matching this structure EXACTLY (do not
 }`;
 
   try {
-    const payload = {
-      model: 'llama-3.3-70b-versatile',
-      messages: [
-        {
-          role: 'user',
-          content: prompt
-        }
-      ],
-      temperature: 0.4,
-      response_format: { type: 'json_object' }
-    };
+    const model = genAI.getGenerativeModel({
+      model: 'gemini-3.5-flash',
+      generationConfig: {
+        responseMimeType: 'application/json',
+        temperature: 0.4,
+      },
+      systemInstruction: 'You must respond with only a valid JSON object. Do not include any conversational text, markdown formatting, or code block wrappers. Just output raw valid JSON.'
+    });
 
-    const response = await axios.post(
-      'https://api.groq.com/openai/v1/chat/completions',
-      payload,
-      {
-        headers: {
-          'Authorization': `Bearer ${apiKey}`,
-          'Content-Type': 'application/json'
-        },
-        timeout: 30000
-      }
-    );
-
-    const rawText = response.data.choices[0].message.content.trim();
+    const result = await model.generateContent(prompt);
+    const response = await result.response;
+    const rawText = response.text().trim();
     const cleanJson = rawText.replace(/```json|```/g, '').trim();
     const details = JSON.parse(cleanJson);
 
@@ -214,7 +204,7 @@ Return the output as a valid JSON object matching this structure EXACTLY (do not
 
     return details;
   } catch (err) {
-    console.error('[GROQ FACTORY ERROR] Failed to generate problem specs:', err.message);
+    console.error('[GEMINI FACTORY ERROR] Failed to generate problem specs:', err.message);
     return null;
   }
 }

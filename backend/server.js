@@ -5,7 +5,6 @@ require('dotenv').config();
 const { initDB, pool } = require('./db');
 const { connectRedis, isCacheOnline } = require('./redis');
 
-// Import routes
 const authRoutes = require('./routes/authRoutes');
 const problemRoutes = require('./routes/problemRoutes');
 const submissionRoutes = require('./routes/submissionRoutes');
@@ -13,7 +12,6 @@ const submissionRoutes = require('./routes/submissionRoutes');
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-// Enable cross-origin resource sharing and JSON body parser
 app.use(cors());
 app.use(express.json());
 
@@ -59,12 +57,8 @@ app.use('*', (req, res) => {
   return res.status(404).json({ error: 'Endpoint not found.' });
 });
 
-// =========================================================================
 // Global Error Handler Middleware
-// =========================================================================
-// Logs any uncaught exceptions directly to the console with detailed diagnostics.
 app.use((err, req, res, next) => {
-  console.error('=========================================================================');
   console.error('[UNCAUGHT SYSTEM EXCEPTION IN EXPRESS]');
   console.error(`Timestamp: ${new Date().toISOString()}`);
   console.error(`Route: [${req.method}] ${req.originalUrl}`);
@@ -74,7 +68,6 @@ app.use((err, req, res, next) => {
   console.error(`Message: ${err.message}`);
   console.error('Stack Trace:');
   console.error(err.stack);
-  console.error('=========================================================================');
   
   return res.status(500).json({
     error: 'An internal server error occurred.',
@@ -82,18 +75,12 @@ app.use((err, req, res, next) => {
   });
 });
 
-// Startup Routine
 const startServer = async () => {
   try {
     console.log('[SYSTEM] Starting BlitzCode server initializing routine...');
     
-    // 1. Setup PostgreSQL tables
     await initDB();
-    
-    // 2. Setup Redis Cache
     await connectRedis();
-
-    // 3. Start listening on configured PORT
     app.listen(PORT, () => {
       console.log(`[SYSTEM] BlitzCode Express backend is actively listening on port ${PORT}.`);
     });
